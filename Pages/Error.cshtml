@@ -1,0 +1,15 @@
+@page
+@model MIS.KPI.Pages.ErrorModel
+@{
+    ViewData["Title"] = "Error";
+}
+@*
+    Generic error page (shown by UseExceptionHandler in Production).
+*@
+<div class="mx-auto max-w-2xl rounded-3xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200">
+    <div class="text-5xl">!</div>
+    <h1 class="mt-4 text-3xl font-black">Something went wrong</h1>
+    <p class="mt-2 text-slate-500">The application could not complete the requested operation.</p>
+    @* link: Back to dashboard *@
+    <a asp-page="/Dashboard/Main" class="mt-6 inline-block rounded-xl bg-teal-600 px-5 py-3 font-bold text-white">Back to dashboard</a>
+</div>

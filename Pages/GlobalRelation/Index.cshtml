@@ -1,0 +1,313 @@
+@page "{handler?}"
+@model MIS.KPI.Pages.GlobalRelation.IndexModel
+@{
+    ViewData["Title"] = "Global Relations";
+}
+@*
+    Database Relations admin. Add external DB connections and build
+    cross-database relations. Forms post to the named handlers.
+*@
+
+<div class="space-y-6">
+    <div>
+        <div class="text-xs font-black uppercase tracking-[0.2em] text-teal-700">GLOBAL DATA MODEL</div>
+        <h1 class="mt-1 text-3xl font-black tracking-tight text-slate-950">Database Relations</h1>
+        <p class="mt-2 max-w-4xl text-sm leading-6 text-slate-600">
+            Create a global relation between two or more SQL Server databases. Each relation is materialized into a real SQL table in the MIS database, stored in SQL metadata, and immediately available to Data Explorer and Self-Service Analytics.
+        </p>
+    </div>
+    <div class="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="mb-5">
+                <h2 class="text-lg font-black text-slate-950">1. Add database connection</h2>
+                <p class="mt-1 text-xs leading-5 text-slate-500">
+                    The connection string is encrypted before it is stored in SQL Server and is never displayed again after saving.
+                </p>
+            </div>
+            @* form: AddConnection action *@
+            <form asp-page="/GlobalRelation/Index" asp-page-handler="AddConnection" method="post" class="space-y-4">
+                @Html.AntiForgeryToken()
+                <div>
+                    <label asp-for="Connection.Name" class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">Connection name</label>
+                    <input asp-for="Connection.Name" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" placeholder="HR Database" />
+                </div>
+                <div>
+                    <label asp-for="Connection.ConnectionString" class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">
+                        SQL Server connection string
+                    </label>
+                    <textarea asp-for="Connection.ConnectionString" rows="6" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-xs outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" placeholder="Server=localhost;Database=HrDb;Trusted_Connection=True;TrustServerCertificate=True;">
+</textarea>
+                </div>
+                @* button *@
+                <button class="presentation-edit w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-black text-white hover:bg-slate-800">
+                    Test &amp; Save Connection
+                </button>
+            </form>
+            <div class="mt-6 border-t border-slate-200 pt-5">
+                <h3 class="text-sm font-black text-slate-950">Registered databases</h3>
+                <div class="mt-3 space-y-2">
+                    @if (Model.Connections.Count == 0)
+                    {
+                        <div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+                            No external database connections have been registered yet.
+                        </div>
+                    }
+                    else
+                    {
+                        foreach (var connection in Model.Connections)
+                        {
+                            <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm font-bold text-slate-900">@connection.Name</div>
+                                    <div class="text-[11px] text-slate-500">
+                                        @connection.Provider
+                                    </div>
+                                </div>
+                                @* form: DeleteConnection action *@
+                                <form class="presentation-edit" asp-page="/GlobalRelation/Index" asp-page-handler="DeleteConnection" method="post" onsubmit="return confirm('Remove this database connection?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@connection.Id" />
+                                    @* button: Remove *@
+                                    <button class="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">Remove</button>
+                                </form>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </section>
+        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-black text-slate-950">2. Create global relation</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">
+                        The first endpoint is the base table. Every additional endpoint is matched to it using the selected key. Two or more databases are supported.
+                    </p>
+                </div>
+                @* button: addEndpoint *@
+                <button id="addEndpoint" type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-black text-slate-700 hover:bg-slate-50">
+                    + Add database/table
+                </button>
+            </div>
+
+            @if (Model.Connections.Count == 0)
+            {
+                <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+                    Register a database connection to create a relation. Endpoints can use different connections, or different tables of the same one.
+                </div>
+            }
+            else
+            {
+                @* form: Create action *@
+                <form asp-page="/GlobalRelation/Index" asp-page-handler="Create" method="post" id="relationForm" class="space-y-5">
+                    @Html.AntiForgeryToken()
+
+                    <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px]">
+                        <div>
+                            <label asp-for="Relation.Name" class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">
+                                Global relation name
+                            </label>
+                            <input asp-for="Relation.Name" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" placeholder="Employee Performance Relation" />
+                        </div>
+                        <div class="rounded-xl bg-teal-50 px-4 py-3 text-xs text-teal-900">
+                            <div class="font-black">Generated SQL table</div>
+                            <div class="mt-1 font-mono">GlobalRel_...</div>
+                        </div>
+                    </div>
+                    <div id="endpointList" class="space-y-4">
+                        @for (var index = 0; index < Model.Relation.Endpoints.Count; index++)
+                        {
+                            @await Html.PartialAsync("_RelationEndpoint", (Model.Relation.Endpoints[index], index, Model.Connections))
+                        }
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+                        <div class="text-xs text-slate-500">
+                            The generated relation table becomes a global dataset and can be used by every dashboard visual.
+                        </div>
+                        @* button *@
+                        <button class="rounded-xl bg-teal-700 px-5 py-3 text-sm font-black text-white hover:bg-teal-800">
+                            Create relation &amp; build SQL table
+                        </button>
+                    </div>
+                </form>
+            }
+        </section>
+    </div>
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h2 class="text-lg font-black text-slate-950">Global relations</h2>
+                <p class="mt-1 text-xs text-slate-500">These relations are persisted in SQL and remain available until an administrator deletes them.</p>
+            </div>
+            <div class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-600">
+                @Model.Relations.Count relation(s)
+            </div>
+        </div>
+        <div class="mt-5 overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">Relation</th>
+                        <th class="px-4 py-3">Global SQL table</th>
+                        <th class="px-4 py-3">Databases / tables</th>
+                        <th class="px-4 py-3">Updated</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    @foreach (var relation in Model.Relations)
+                    {
+                        <tr class="align-top">
+                            <td class="px-4 py-4">
+                                <div class="font-black text-slate-900">@relation.Name</div>
+                                <div class="mt-1 text-xs text-slate-500">
+                                    Created by @relation.CreatedBy
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 font-mono text-xs text-teal-700">
+                                @relation.GlobalTableName
+                            </td>
+                            <td class="px-4 py-4 text-xs text-slate-600">
+                                @relation.EndpointCount endpoint(s)
+                            </td>
+                            <td class="px-4 py-4 text-xs text-slate-500">
+                                @relation.UpdatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex justify-end gap-2">
+                                    @* form: Refresh action *@
+                                    <form asp-page="/GlobalRelation/Index" asp-page-handler="Refresh" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@relation.Id" />
+                                        @* button: Refresh *@
+                                        <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Refresh</button>
+                                    </form>
+                                    @* form: Delete action *@
+                                    <form class="presentation-edit" asp-page="/GlobalRelation/Index" asp-page-handler="Delete" method="post" onsubmit="return confirm('Delete the global relation and its generated SQL table?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@relation.Id" />
+                                        @* button: Delete *@
+                                        <button class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Relations.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">
+                                No global relations have been created yet.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<template id="endpointTemplate">
+    @await Html.PartialAsync("_RelationEndpoint", (new RelationEndpointInputModel { Alias = "Related" }, 999, Model.Connections))
+</template>
+
+@section Scripts {
+    <script>
+(() => {
+    const list = document.getElementById('endpointList');
+    const addButton = document.getElementById('addEndpoint');
+    const template = document.getElementById('endpointTemplate');
+    if (!list) return; // No connection registered yet, so there is no form.
+
+    function renumber() {
+        Array.from(list.querySelectorAll('[data-endpoint]')).forEach((endpoint, index) => {
+            endpoint.dataset.index = index;
+            endpoint.querySelectorAll('[name]').forEach(input => {
+                input.name = input.name.replace(/Relation\.Endpoints\[\d+\]/g, `Relation.Endpoints[${index}]`);
+            });
+            const label = endpoint.querySelector('[data-endpoint-number]');
+            if (label) label.textContent = index + 1;
+        });
+    }
+
+    addButton?.addEventListener('click', () => {
+        const endpointCount = list.querySelectorAll('[data-endpoint]').length;
+        if (endpointCount >= 8) {
+            alert('A global relation can contain up to 8 endpoints.');
+            return;
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = template.innerHTML.replace(/Relation\.Endpoints\[999\]/g, `Relation.Endpoints[${endpointCount}]`);
+        const endpoint = wrapper.firstElementChild;
+        list.appendChild(endpoint);
+        renumber();
+        wireEndpoint(endpoint);
+    });
+
+    function wireEndpoint(endpoint) {
+        const connection = endpoint.querySelector('[data-connection]');
+        const table = endpoint.querySelector('[data-table]');
+        const schema = endpoint.querySelector('[data-schema]');
+        const tableName = endpoint.querySelector('[data-table-name]');
+        const key = endpoint.querySelector('[data-key]');
+
+        connection?.addEventListener('change', async () => {
+            table.innerHTML = '<option value="">Loading tables...</option>';
+            key.innerHTML = '<option value="">Select table first</option>';
+            try {
+                const response = await fetch(`/GlobalRelation/TablesJson?connectionId=${encodeURIComponent(connection.value)}`);
+                if (!response.ok) throw new Error();
+                const tables = await response.json();
+                table.innerHTML = '<option value="">Select table...</option>';
+                tables.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item;
+                    option.textContent = item;
+                    table.appendChild(option);
+                });
+            } catch {
+                table.innerHTML = '<option value="">Unable to load tables</option>';
+            }
+        });
+
+        table?.addEventListener('change', async () => {
+            const value = table.value;
+            const separator = value.indexOf('.');
+            schema.value = separator > 0 ? value.slice(0, separator) : 'dbo';
+            const selectedTableName = separator > 0 ? value.slice(separator + 1) : value;
+            tableName.value = selectedTableName;
+            key.innerHTML = '<option value="">Loading columns...</option>';
+
+            if (!selectedTableName) return;
+
+            try {
+                const url = `/GlobalRelation/ColumnsJson?connectionId=${encodeURIComponent(connection.value)}&schemaName=${encodeURIComponent(schema.value)}&tableName=${encodeURIComponent(selectedTableName)}`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error();
+                const columns = await response.json();
+                key.innerHTML = '<option value="">Select key...</option>';
+                columns.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item;
+                    option.textContent = item;
+                    key.appendChild(option);
+                });
+            } catch {
+                key.innerHTML = '<option value="">Unable to load columns</option>';
+            }
+        });
+
+        endpoint.querySelector('[data-remove-endpoint]')?.addEventListener('click', () => {
+            if (list.querySelectorAll('[data-endpoint]').length <= 2) {
+                alert('A relation must contain at least two endpoints.');
+                return;
+            }
+            endpoint.remove();
+            renumber();
+        });
+    }
+
+    list.querySelectorAll('[data-endpoint]').forEach(wireEndpoint);
+})();
+    </script>
+}

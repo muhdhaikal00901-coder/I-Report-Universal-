@@ -1,0 +1,49 @@
+/* ============================================================
+   Cross-filter selection states (cross-filter.js).
+
+   Power BI does two things on a click: the selection lifts, and everything
+   else recedes. The existing code only did the second half - non-matching
+   chart segments dimmed, but the thing the user actually picked looked no
+   different from before. These classes supply the first half, and extend it
+   to cards, which were not part of cross-filtering at all.
+   ============================================================ */
+
+.pb-TILE,
+.kd-stat {
+    transition: opacity .18s ease, filter .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+/* The selection. Brighter, slightly forward, with a real shadow - readable
+   across the room on a projector, which a subtle outline is not. */
+.xf-on {
+    filter: saturate(1.25) brightness(1.06);
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 14px 30px rgba(15, 23, 42, .28);
+    z-index: 2;
+}
+
+/* Everything the selection excluded. Faded and desaturated rather than
+   hidden: the figures stay legible, so the card still answers "what was
+   this before I filtered?" */
+.xf-off {
+    opacity: .42;
+    filter: saturate(.35);
+}
+
+/* Cards are clickable filters outside edit mode. In edit mode the pointer
+   belongs to drag/resize, so the cue is suppressed. */
+body:not(.layout-edit-mode) .pb-TILE[data-xf-value],
+body:not(.layout-edit-mode) .kd-stat[data-xf-value] {
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pb-TILE,
+    .kd-stat {
+        transition: none;
+    }
+
+    .xf-on {
+        transform: none;
+    }
+}

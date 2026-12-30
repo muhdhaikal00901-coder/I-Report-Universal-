@@ -1,0 +1,752 @@
+@page "/DataFlow"
+@model MIS.KPI.Pages.DataFlow.IndexModel
+@{
+    ViewData["Title"] = "DataFlow Studio";
+}
+@*
+    DataFlow Studio - self-service data prep over the SQL-backed datasets.
+*@
+<div class="page-wrap px-4 py-6 lg:px-8">
+    <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+            <div class="text-xs font-black uppercase tracking-[.22em] text-teal-600">MIS Analytics</div>
+            <h1 class="mt-1 text-3xl font-black tracking-tight text-slate-950">DataFlow Studio</h1>
+            <p class="mt-1 text-sm text-slate-500">Self-service data preparation, modelling and reporting using the Excel data stored in SQL Server.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @* link: Back to Dashboard *@
+            <a href="/Dashboard/Main" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">Back to Dashboard</a>
+            @* button: Refresh - re-reads the dataset from SQL, keeping every applied step *@
+            <button id="dfRefresh" disabled class="cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2 text-sm font-bold text-slate-500" title="Reload this dataset from SQL and reapply the steps">Refresh</button>
+            @* button: Query script - the applied steps written out, read-only *@
+            <button id="dfScript" disabled class="cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2 text-sm font-bold text-slate-500" title="See the whole query as a script">Query script</button>
+            @* button: Export CSV *@
+            <button id="dfExport" disabled class="cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2 text-sm font-bold text-slate-500">Export CSV</button>
+        </div>
+    </div>
+    <div class="mb-5 rounded-2xl border border-teal-100 bg-teal-50 px-4 py-3 text-sm text-teal-800">
+        <b>SQL-connected:</b> DataFlow Studio has no demo Sales/Targets data. Select a dataset below and the rows/columns are loaded from the SQL database populated by the Excel import process.
+    </div>
+    <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+        @* button: Query Editor *@
+        <button data-df-tab="query" class="df-tab rounded-xl bg-slate-950 px-4 py-2 text-sm font-bold text-white">Query Editor</button>
+        @* button: Model View *@
+        <button data-df-tab="model" class="df-tab rounded-xl px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100">Model View</button>
+        @* button: Report View *@
+        <button data-df-tab="report" class="df-tab rounded-xl px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100">Report View</button>
+        <span id="dfStatus" class="ml-auto px-3 text-xs font-semibold text-slate-400">
+            Select a SQL dataset to begin
+        </span>
+    </div>
+    <section data-df-view="query">
+        <div class="grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+            <aside class="space-y-4">
+                <div class="data-card overflow-hidden">
+                    <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">SQL Datasets</div>
+                    <div class="space-y-3 p-4">
+                        <label class="block text-xs font-bold text-slate-600">
+                            Dataset
+                            @* dropdown: dfDataset *@
+                            <select id="dfDataset" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <option value="">
+                                    -- Select Excel dataset --
+                                </option>
+                                @foreach (var dataset in Model.Datasets)
+                                {
+                                    <option value="@dataset.Key">
+                                        @dataset.Label — @dataset.RowCount rows
+                                    </option>
+                                }
+                            </select>
+                        </label>
+                        @* button: Load from SQL *@
+                        <button id="dfLoadDataset" disabled class="w-full cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2.5 text-sm font-black text-slate-500">Load from SQL</button>
+                        <div id="dfDatasetInfo" class="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">
+                            No dataset selected.
+                        </div>
+                    </div>
+                </div>
+                <div class="data-card overflow-hidden">
+                    <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">Add Transform</div>
+                    <div class="space-y-3 p-4">
+                        <label class="block text-xs font-bold text-slate-600">
+                            Type
+                            @* dropdown: dfType *@
+                            <select id="dfType" disabled class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <optgroup label="Rows">
+                                    <option value="filter">Filter Rows</option>
+                                    <option value="sort">Sort</option>
+                                    <option value="topN">Keep First N Rows</option>
+                                    <option value="bottomN">Keep Last N Rows</option>
+                                    <option value="keepRange">Keep Range of Rows</option>
+                                    <option value="removeRange">Remove Range of Rows</option>
+                                    <option value="removeBlanks">Remove Blank Rows</option>
+                                    <option value="removeErrors">Remove Errors (non-numeric)</option>
+                                    <option value="dedupe">Remove Duplicates (by column)</option>
+                                    <option value="dedupeAll">Remove Duplicate Rows (all columns)</option>
+                                </optgroup>
+                                <optgroup label="Columns">
+                                    <option value="rename">Rename Column</option>
+                                    <option value="removeColumn">Remove Column</option>
+                                    <option value="keepColumns">Remove Other Columns</option>
+                                    <option value="duplicateColumn">Duplicate Column</option>
+                                    <option value="convert">Change Type / Format</option>
+                                    <option value="replace">Replace Values</option>
+                                    <option value="round">Round Numbers</option>
+                                    <option value="fillDown">Fill Down</option>
+                                    <option value="fillUp">Fill Up</option>
+                                    <option value="splitColumn">Split Column by Delimiter</option>
+                                    <option value="extract">Extract Text</option>
+                                    <option value="datePart">Date Part (year, month…)</option>
+                                </optgroup>
+                                <optgroup label="Add column">
+                                    <option value="addColumn">Add Custom Column</option>
+                                    <option value="conditional">Add Conditional Column</option>
+                                    <option value="index">Add Index Column</option>
+                                </optgroup>
+                                <optgroup label="Reshape">
+                                    <option value="aggregate">Group By</option>
+                                    <option value="unpivot">Unpivot Columns</option>
+                                    <option value="pivot">Pivot Column</option>
+                                </optgroup>
+                            </select>
+                        </label>
+                        <label id="dfColumnWrap" class="block text-xs font-bold text-slate-600">
+                            <span id="dfColumnLabel">Column</span>
+                            @* dropdown: dfColumn *@
+                            <select id="dfColumn" disabled class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                            </select>
+                        </label>
+                        <label id="dfColumn2Wrap" class="hidden block text-xs font-bold text-slate-600">
+                            <span id="dfColumn2Label">Second column</span>
+                            @* dropdown: dfColumn2 *@
+                            <select id="dfColumn2" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                            </select>
+                        </label>
+                        <label id="dfOperatorWrap" class="block text-xs font-bold text-slate-600">
+                            Operator
+                            @* dropdown: dfOperator *@
+                            <select id="dfOperator" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <optgroup label="Text">
+                                    <option value="contains">Contains</option>
+                                    <option value="notContains">Does not contain</option>
+                                    <option value="startsWith">Begins with</option>
+                                    <option value="endsWith">Ends with</option>
+                                    <option value="equals">Equals</option>
+                                    <option value="notEquals">Does not equal</option>
+                                    <option value="in">Is one of (comma separated)</option>
+                                    <option value="notIn">Is not one of (comma separated)</option>
+                                </optgroup>
+                                <optgroup label="Numbers">
+                                    <option value="gt">Greater than</option>
+                                    <option value="lt">Less than</option>
+                                    <option value="gte">Greater/equal</option>
+                                    <option value="lte">Less/equal</option>
+                                    <option value="between">Between (two values)</option>
+                                </optgroup>
+                                <optgroup label="Blanks">
+                                    <option value="isBlank">Is blank</option>
+                                    <option value="isNotBlank">Is not blank</option>
+                                </optgroup>
+                            </select>
+                        </label>
+                        <label id="dfValueWrap" class="block text-xs font-bold text-slate-600">
+                            <span id="dfValueLabel">Value</span>
+                            <input id="dfValue" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="Value..." />
+                        </label>
+                        <label id="dfDirectionWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Direction
+                            @* dropdown: dfDirection *@
+                            <select id="dfDirection" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <option value="asc">Ascending</option>
+                                <option value="desc">Descending</option>
+                            </select>
+                        </label>
+                        <label id="dfAggWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Function
+                            @* dropdown: dfAgg *@
+                            <select id="dfAgg" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <option value="sum">Sum</option>
+                                <option value="avg">Average</option>
+                                <option value="count">Count</option>
+                                <option value="countRows">Count rows</option>
+                                <option value="distinct">Count (distinct)</option>
+                                <option value="min">Min</option>
+                                <option value="max">Max</option>
+                            </select>
+                        </label>
+                        <label id="dfConvertWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Convert to
+                            @* dropdown: dfConvert *@
+                            <select id="dfConvert" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <option value="number">Number</option>
+                                <option value="text">Text</option>
+                                <option value="upper">UPPERCASE</option>
+                                <option value="lower">lowercase</option>
+                                <option value="trim">Trim spaces</option>
+                            </select>
+                        </label>
+                        <label id="dfCalcWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Operation
+                            @* dropdown: dfCalc *@
+                            <select id="dfCalc" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <option value="concat">Join text (A + B)</option>
+                                <option value="add">Add (A + B)</option>
+                                <option value="subtract">Subtract (A - B)</option>
+                                <option value="multiply">Multiply (A x B)</option>
+                                <option value="divide">Divide (A / B)</option>
+                                <option value="percentOf">Percent of (A / B x 100)</option>
+                                <option value="percentChange">Percent change (A vs B)</option>
+                                <option value="difference">Difference (A - B)</option>
+                                <option value="concatSpace">Join text with a space</option>
+                                <option value="concatDash">Join text with " - "</option>
+                            </select>
+                        </label>
+                        <label id="dfRenameWrap" class="hidden block text-xs font-bold text-slate-600">
+                            <span id="dfNewNameLabel">New name</span>
+                            <input id="dfNewName" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="New column name..." />
+                        </label>
+                        @* field: second value - the upper bound of a Between filter,
+                           the second delimiter of an extract, or a row count *@
+                        <label id="dfValue2Wrap" class="hidden block text-xs font-bold text-slate-600">
+                            <span id="dfValue2Label">Second value</span>
+                            <input id="dfValue2" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="Second value..." />
+                        </label>
+                        @* field: Replace mode - whole cell or anywhere in the text *@
+                        <label id="dfModeWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Replace
+                            @* dropdown: dfMode *@
+                            <select id="dfMode" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                <option value="whole">Whole cell only</option>
+                                <option value="part">Anywhere in the text</option>
+                            </select>
+                        </label>
+                        @* field: conditional column - the value when the test passes *@
+                        <label id="dfThenWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Then put
+                            <input id="dfThen" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="e.g. Pass" />
+                        </label>
+                        @* field: conditional column - the value when it does not *@
+                        <label id="dfElseWrap" class="hidden block text-xs font-bold text-slate-600">
+                            Otherwise put
+                            <input id="dfElse" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="e.g. Fail" />
+                        </label>
+                        @* field: second new name - the Value column when unpivoting *@
+                        <label id="dfName2Wrap" class="hidden block text-xs font-bold text-slate-600">
+                            Value column name
+                            <input id="dfNewName2" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="Value" />
+                        </label>
+                        @* field: multi-column picker - used by Unpivot and Remove Other Columns *@
+                        <div id="dfColumnsWrap" class="hidden">
+                            <div class="text-xs font-bold text-slate-600">Columns</div>
+                            <div id="dfColumnsList" class="mt-1 max-h-44 overflow-auto rounded-xl border border-slate-200 p-2"></div>
+                        </div>
+                        @* button: + Add Transform (becomes "Save changes to step" while editing) *@
+                        <button id="dfAddTransform" disabled class="w-full cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2.5 text-sm font-black text-slate-500">+ Add Transform</button>
+                        @* button: leave edit mode without saving *@
+                        <button id="dfCancelEdit" type="button" class="hidden w-full rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50">Cancel edit</button>
+                    </div>
+                </div>
+
+            </aside>
+            <div class="min-w-0 space-y-5">
+                <div class="data-card overflow-hidden">
+                    <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">
+                        Combine Data
+                    </div>
+
+                    <div class="p-5">
+                        <p class="mb-4 text-xs leading-5 text-slate-500">
+                            Combine queries using the same workflow as Power Query: merge tables by matching columns or append tables vertically.
+                        </p>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            @* button *@
+                            <button id="dfOpenMerge"
+                                    type="button"
+                                    disabled
+                                    class="group rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-teal-400 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50">
+                                <span class="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-teal-100 text-teal-700">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h5l6 7h5M4 19h5l6-7"/></svg>
+                                </span>
+                                <span class="block text-xs font-black text-slate-800">Merge Queries</span>
+                                <span class="mt-1 block text-[10px] leading-4 text-slate-400">Join two tables by matching columns.</span>
+                            </button>
+
+                            @* button *@
+                            <button id="dfOpenAppend"
+                                    type="button"
+                                    disabled
+                                    class="group rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-teal-400 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50">
+                                <span class="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/></svg>
+                                </span>
+                                <span class="block text-xs font-black text-slate-800">Append Queries</span>
+                                <span class="mt-1 block text-[10px] leading-4 text-slate-400">Stack rows from multiple tables.</span>
+                            </button>
+                        </div>
+
+                        <div class="mt-3 border-t border-slate-100 pt-3">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-semibold text-slate-500">Current combine</span>
+                                <span id="dfCombineSummary" class="font-bold text-slate-400">None</span>
+                            </div>
+                            @* button *@
+                            <button id="dfClearCombine"
+                                    type="button"
+                                    disabled
+                                    class="mt-2 w-full rounded-lg px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
+                                Clear combine operation
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div class="kpi-card data-card p-4">
+                        <div class="text-xs font-semibold text-slate-500">Rows</div>
+                        <div id="dfRows" class="mt-1 text-2xl font-black">0</div>
+                    </div>
+                    <div class="kpi-card data-card p-4">
+                        <div class="text-xs font-semibold text-slate-500">Numeric Total</div>
+                        <div id="dfSales" class="mt-1 text-2xl font-black">0</div>
+                    </div>
+                    <div class="kpi-card data-card p-4">
+                        <div class="text-xs font-semibold text-slate-500">Numeric Columns</div>
+                        <div id="dfUnits" class="mt-1 text-2xl font-black">0</div>
+                    </div>
+                    <div class="kpi-card data-card p-4">
+                        <div class="text-xs font-semibold text-slate-500">Average Numeric</div>
+                        <div id="dfAvg" class="mt-1 text-2xl font-black">0</div>
+                    </div>
+                </div>
+                <div class="data-card overflow-hidden">
+                    <div class="flex items-center justify-between border-b px-5 py-4">
+                        <div>
+                            <h2 class="font-black">Data Preview</h2>
+                            <p id="dfPreviewSubtitle" class="text-xs text-slate-400">Select a dataset to load its SQL rows.</p>
+                            <p class="text-xs text-slate-400">Click the arrow on any column header to sort, filter by value, or transform that column.</p>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            @* switch: column profile - the quality bar and value distribution under each header *@
+                            <label class="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-500">
+                                <input type="checkbox" id="dfProfileToggle" class="rounded border-slate-300" checked />
+                                Column profile
+                            </label>
+                            @* button: Reset *@
+                            <button id="dfReset" disabled class="text-xs font-bold text-slate-400">Reset</button>
+                        </div>
+                    </div>
+                    <div id="dfTable" class="max-h-[520px] overflow-auto">
+                        <div class="p-14 text-center text-slate-400">No data loaded.</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+                    <aside class="min-w-0">
+                        <div class="data-card overflow-hidden">
+                            <div class="flex items-center justify-between border-b bg-slate-50 px-4 py-3">
+                                <span class="text-sm font-black">Applied Steps</span>
+                                <span class="flex items-center gap-1">
+                                    @* button: Undo the last change to the step list *@
+                                    <button id="dfUndo" type="button" disabled title="Undo the last change to the steps" class="rounded-lg px-2 py-1 text-sm font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30">&#8630;</button>
+                                    @* button: Redo *@
+                                    <button id="dfRedo" type="button" disabled title="Redo" class="rounded-lg px-2 py-1 text-sm font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30">&#8631;</button>
+                                </span>
+                            </div>
+                            <div id="dfSteps" class="space-y-2 p-3">
+                                <div class="p-2 text-xs text-slate-400">No applied steps.</div>
+                            </div>
+                        </div>
+                        <div class="data-card overflow-hidden">
+                            <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">
+                                Calculation & Lineage
+                            </div>
+                            <div class="space-y-2 p-4 text-xs leading-5 text-slate-500">
+                                <p>
+                                    <b>Source:</b> Excel workbook uploaded/imported into SQL Server.
+                                </p>
+                                <p>
+                                    <b>Dataset:</b>
+                                    <span id="dfSourceDataset">None</span>
+                                </p>
+                                <p>
+                                    <b>Rows:</b> records returned from SQL after transforms.
+                                </p>
+                                <p>
+                                    <b>Numeric Total:</b> sum of all numeric cells in the current result.
+                                </p>
+                                <p>
+                                    <b>Average Numeric:</b> average of numeric cells in the current result.
+                                </p>
+                                <p class="border-t pt-2">DataFlow does not create a separate demo dataset. It reads through <b>DataCatalogService</b>, which resolves the selected dataset to the SQL-backed Excel table.</p>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+        </section>
+        <section data-df-view="model" class="hidden">
+            <div id="dfModelViewWrap" class="relative grid grid-cols-1 gap-5 xl:grid-cols-[1fr_320px]">
+                @* button: enlarge the whole Model View (canvas + relationships) into a fullscreen modal *@
+                <button type="button" data-expand-target="dfModelViewWrap" class="mv-enlarge-btn" aria-label="Expand Model View" title="Expand">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                        <path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </button>
+                <div class="data-card overflow-hidden">
+                    <div class="border-b px-5 py-4">
+                        <h2 class="font-black">Model View</h2>
+                        <p class="text-xs text-slate-400">Drag tables to arrange. Click a column then another table's column to relate them, or drag from a column's dot.</p>
+                        <div class="mv-toolbar">
+                            @* dropdown: mvPicker *@
+                            <select id="mvPicker" class="mv-select">
+                                <option value="">Select a table…</option>
+                                @foreach (var ds in Model.Datasets)
+                                {
+                                    <option value="@ds.Key">@ds.Label</option>
+                                }
+                            </select>
+                            @* button: Add table *@
+                            <button type="button" id="mvAdd" class="mv-btn mv-btn-primary">Add table</button>
+                            @* button: Auto-detect *@
+                            <button type="button" id="mvAuto" class="mv-btn">Auto-detect</button>
+                            @* button: Clear *@
+                            <button type="button" id="mvClear" class="mv-btn">Clear</button>
+                            @* button + popover: choose exactly which datasets appear on the canvas *@
+                            <span class="mv-filter-wrap">
+                                <button type="button" id="mvFilterBtn" class="mv-btn" aria-haspopup="true" aria-expanded="false">
+                                    Filter <span id="mvFilterCount" class="mv-filter-count"></span>
+                                </button>
+                                <div id="mvFilterPanel" class="mv-filter-panel">
+                                    <div class="mv-filter-head">
+                                        <input type="text" id="mvFilterSearch" class="mv-filter-search" placeholder="Search datasets…">
+                                        <button type="button" id="mvFilterAll" class="mv-filter-mini">All</button>
+                                        <button type="button" id="mvFilterNone" class="mv-filter-mini">None</button>
+                                    </div>
+
+                                    <div id="mvFilterList" class="mv-filter-list">
+                                        @foreach (var ds in Model.Datasets)
+                                        {
+                                            <label class="mv-filter-item" data-mv-filter-label="@ds.Label.ToLowerInvariant()">
+                                                <input type="checkbox" class="mv-filter-check" value="@ds.Key" data-mv-filter-name="@ds.Label" checked>
+                                                <span>@ds.Label</span>
+                                            </label>
+                                        }
+                                    </div>
+                                    <div class="mv-filter-foot">
+                                        <span id="mvFilterSelCount" class="mv-filter-selcount"></span>
+                                        <button type="button" id="mvFilterApply" class="mv-btn mv-btn-primary">Apply &amp; auto-connect</button>
+                                    </div>
+                                </div>
+                            </span>
+                            <span id="mvHint" class="mv-toolbar-hint"></span>
+                        </div>
+                    </div>
+                    <div id="dfModel" class="relative min-h-[620px] overflow-auto bg-slate-50">
+                        <div class="mv-empty">Add a table to start building the model.</div>
+                    </div>
+                </div>
+                <div class="data-card h-fit overflow-hidden">
+                    <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">Relationships</div>
+                    <div id="dfRelations" class="space-y-2 p-3">
+                        <p class="text-xs text-slate-400">No relationships yet.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section data-df-view="report" class="hidden">
+            <div class="mb-5 rounded-2xl border border-slate-200 bg-white p-5">
+                <h2 class="font-black">Report View</h2>
+                <p id="dfReportSource" class="mt-1 text-xs text-slate-400">Load a SQL dataset to generate visuals.</p>
+                <p class="mt-1 text-xs text-slate-400">Build visuals from the fields pane, add slicers to filter every visual, and use fields from related tables (defined in Model View) shown as <b>Table &#9656; Column</b>. Your report layout is remembered per dataset.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+                <aside class="space-y-4">
+                    <div class="data-card overflow-hidden">
+                        <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">Add Visual</div>
+                        <div class="space-y-3 p-4">
+                            <label class="block text-xs font-bold text-slate-600">Visual type
+                                <select id="rvType" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                    <option value="bar">Clustered column</option>
+                                    <option value="hbar">Clustered bar (horizontal)</option>
+                                    <option value="line">Line</option>
+                                    <option value="pie">Pie</option>
+                                    <option value="doughnut">Doughnut</option>
+                                    <option value="card">Card (single value)</option>
+                                    <option value="table">Table</option>
+                                </select>
+                            </label>
+                            <label class="block text-xs font-bold text-slate-600">Title (optional)
+                                <input id="rvTitle" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" placeholder="Visual title..." />
+                            </label>
+                            <label id="rvCatWrap" class="block text-xs font-bold text-slate-600">Axis / Category
+                                <select id="rvCat" class="mt-1 w-full rounded-xl border-slate-200 text-sm"></select>
+                            </label>
+                            <label class="block text-xs font-bold text-slate-600">Values
+                                <select id="rvVal" class="mt-1 w-full rounded-xl border-slate-200 text-sm"></select>
+                            </label>
+                            <label class="block text-xs font-bold text-slate-600">Summarize by
+                                <select id="rvAgg" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                    <option value="sum">Sum</option>
+                                    <option value="avg">Average</option>
+                                    <option value="count">Count</option>
+                                    <option value="distinct">Count (distinct)</option>
+                                    <option value="min">Min</option>
+                                    <option value="max">Max</option>
+                                </select>
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label id="rvTopWrap" class="block text-xs font-bold text-slate-600">Top N
+                                    <input id="rvTop" type="number" min="1" max="100" value="15" class="mt-1 w-full rounded-xl border-slate-200 px-3 py-2 text-sm" />
+                                </label>
+                                <label class="block text-xs font-bold text-slate-600">Width
+                                    <select id="rvWidth" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
+                                        <option value="half">Half</option>
+                                        <option value="full">Full</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <button id="rvAdd" type="button" class="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-black text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500">+ Add visual</button>
+                        </div>
+                    </div>
+                    <div class="data-card overflow-hidden">
+                        <div class="border-b bg-slate-50 px-4 py-3 text-sm font-black">Add Slicer</div>
+                        <div class="space-y-3 p-4">
+                            <label class="block text-xs font-bold text-slate-600">Field
+                                <select id="rvSlicerField" class="mt-1 w-full rounded-xl border-slate-200 text-sm"></select>
+                            </label>
+                            <button id="rvAddSlicer" type="button" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-black text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">+ Add slicer</button>
+                            <button id="rvResetReport" type="button" class="w-full rounded-lg px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Reset report to defaults</button>
+                        </div>
+                    </div>
+                </aside>
+                <div class="min-w-0 space-y-5">
+                    <div id="rvSlicers" class="flex flex-wrap gap-3"></div>
+                    <div id="rvCanvas" class="grid grid-cols-1 gap-5 lg:grid-cols-2"></div>
+                    <div class="data-card overflow-hidden">
+                        <div class="border-b px-5 py-4">
+                            <h3 class="text-sm font-black">Report Data</h3>
+                            <p class="text-xs text-slate-400">First 20 rows of the prepared query (after Query Editor steps).</p>
+                        </div>
+                        <div class="overflow-auto">
+                            <table class="min-w-full">
+                                <tbody id="dfReportTable">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+
+    <div id="dfCombineModal"
+         class="fixed inset-0 z-[100] hidden bg-slate-950/40 p-4 backdrop-blur-[2px]"
+         aria-hidden="true">
+        <div class="flex min-h-full items-center justify-center">
+            <div class="w-full max-w-5xl overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="dfCombineTitle">
+
+                <div class="flex items-center border-b border-slate-200 bg-slate-50 px-5 py-3">
+                    <div class="flex items-center gap-3">
+                        <div id="dfCombineIcon" class="flex h-8 w-8 items-center justify-center rounded bg-teal-600 text-white">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h5l6 7h5M4 19h5l6-7"/></svg>
+                        </div>
+                        <div>
+                            <h2 id="dfCombineTitle" class="text-sm font-bold text-slate-900">
+                                Merge Queries
+                            </h2>
+                            <p id="dfCombineSubtitle" class="text-[11px] text-slate-500">
+                                Combine two queries by matching one or more columns.
+                            </p>
+                        </div>
+                    </div>
+
+                    @* button *@
+                    <button id="dfCloseCombine"
+                            type="button"
+                            class="ml-auto rounded p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                            aria-label="Close">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                </div>
+
+                <div class="border-b border-slate-200 px-5 pt-3">
+                    <div class="flex gap-5 text-xs font-bold">
+                        @* button: dfMergeTab *@
+                        <button id="dfMergeTab" type="button" class="border-b-2 border-teal-600 px-1 pb-3 text-teal-700">
+                            Merge Queries
+                        </button>
+                        @* button: dfAppendTab *@
+                        <button id="dfAppendTab" type="button" class="border-b-2 border-transparent px-1 pb-3 text-slate-500 hover:text-slate-900">
+                            Append Queries
+                        </button>
+                    </div>
+                </div>
+
+                <div id="dfMergePanel" class="p-5">
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_56px_1fr]">
+                        <div class="rounded-lg border border-slate-200 bg-white">
+                            <div class="border-b bg-slate-50 px-4 py-3">
+                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Primary table</div>
+                                <div id="dfPrimaryName" class="mt-1 text-sm font-bold text-slate-900">None</div>
+                            </div>
+                            <div class="p-4">
+                                <label class="block text-xs font-bold text-slate-600">
+                                    Select matching column
+                                    @* dropdown: dfPrimaryColumn *@
+                                    <select id="dfPrimaryColumn" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></select>
+                                </label>
+                                <div class="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-500">
+                                    Click the column that contains the key used to match rows.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-center">
+                            <div class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 shadow-sm">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15l-3-3M20 16H5l3 3"/></svg>
+                            </div>
+                        </div>
+
+                        <div class="rounded-lg border border-slate-200 bg-white">
+                            <div class="border-b bg-slate-50 px-4 py-3">
+                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Secondary table</div>
+                                <div class="mt-1">
+                                    @* dropdown: dfMergeDataset *@
+                                    <select id="dfMergeDataset" class="w-full rounded-lg border-slate-300 text-sm font-semibold"></select>
+                                </div>
+                            </div>
+                            <div class="p-4">
+                                <label class="block text-xs font-bold text-slate-600">
+                                    Select matching column
+                                    @* dropdown: dfMergeColumn *@
+                                    <select id="dfMergeColumn" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></select>
+                                </label>
+                                <div id="dfMergeColumnInfo" class="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-500">
+                                    Select a secondary query first.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600">
+                                Join kind
+                                @* dropdown: dfMergeKind *@
+                                <select id="dfMergeKind" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                    <option value="inner">Inner (only matching rows)</option>
+                                    <option value="left">Left outer (all primary rows)</option>
+                                    <option value="right">Right outer (all secondary rows)</option>
+                                    <option value="full">Full outer (all rows from both)</option>
+                                    <option value="leftAnti">Left anti (primary rows without match)</option>
+                                    <option value="rightAnti">Right anti (secondary rows without match)</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                <input id="dfFuzzyMatch" type="checkbox" disabled class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+                                <span>
+                                    <span class="block text-xs font-bold text-slate-700">Fuzzy matching (not available yet)</span>
+                                    <span class="block text-[10px] text-slate-400">Merges always use exact matching.</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 rounded-lg border border-slate-200">
+                        <div class="flex items-center justify-between border-b bg-slate-50 px-4 py-2.5">
+                            <div>
+                                <span class="text-xs font-bold text-slate-800">Preview</span>
+                                <span id="dfMergeMatchCount" class="ml-2 text-[10px] text-slate-400">No preview</span>
+                            </div>
+                            @* button: dfRefreshMergePreview *@
+                            <button id="dfRefreshMergePreview" type="button" class="rounded-md px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-200">
+                                Refresh preview
+                            </button>
+                        </div>
+                        <div id="dfMergePreview" class="max-h-44 overflow-auto p-3 text-xs text-slate-400">
+                            Select a secondary query and matching columns to preview the merge.
+                        </div>
+                    </div>
+                </div>
+
+                <div id="dfAppendPanel" class="hidden p-5">
+                    <div class="rounded-lg border border-slate-200 bg-white">
+                        <div class="border-b bg-slate-50 px-4 py-3">
+                            <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Append queries</div>
+                            <div class="mt-1 text-sm font-bold text-slate-900">Choose the tables to stack vertically</div>
+                        </div>
+                        <div class="p-4">
+                            <label class="block text-xs font-bold text-slate-600">
+                                Append mode
+                                @* dropdown: dfAppendMode *@
+                                <select id="dfAppendMode" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                    <option value="two">Two tables</option>
+                                    <option value="three">Three or more tables</option>
+                                </select>
+                            </label>
+
+                            <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <label class="block text-xs font-bold text-slate-600">
+                                    First table
+                                    @* dropdown: dfAppendFirst *@
+                                    <select id="dfAppendFirst" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></select>
+                                </label>
+                                <label class="block text-xs font-bold text-slate-600">
+                                    Second table
+                                    @* dropdown: dfAppendSecond *@
+                                    <select id="dfAppendSecond" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></select>
+                                </label>
+                            </div>
+
+                            <div id="dfAppendThirdWrap" class="mt-4 hidden">
+                                <label class="block text-xs font-bold text-slate-600">
+                                    Third table
+                                    @* dropdown: dfAppendThird *@
+                                    <select id="dfAppendThird" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></select>
+                                </label>
+                            </div>
+
+                            <div class="mt-5 rounded-lg border border-slate-200">
+                                <div class="flex items-center justify-between border-b bg-slate-50 px-4 py-2.5">
+                                    <span class="text-xs font-bold text-slate-800">Column alignment preview</span>
+                                    <span id="dfAppendColumnCount" class="text-[10px] text-slate-400">—</span>
+                                </div>
+                                <div id="dfAppendPreview" class="max-h-44 overflow-auto p-3 text-xs text-slate-400">
+                                    Select tables to preview the append operation.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
+                    <div id="dfCombineValidation" class="text-xs text-slate-500">
+                        Select the required queries and columns.
+                    </div>
+                    <div class="flex gap-2">
+                        @* button: dfCancelCombine *@
+                        <button id="dfCancelCombine" type="button" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
+                            Cancel
+                        </button>
+                        @* button: dfConfirmCombine *@
+                        <button id="dfConfirmCombine" type="button" disabled class="rounded-lg bg-teal-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+                            OK
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.MIS_DATAFLOW = {
+            datasets: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Datasets.Select(x => new { key = x.Key, label = x.Label, source = x.Source, rowCount = x.RowCount })))
+        };
+    </script>
+    <script src="~/js/data-model/dataflow.js" asp-append-version="true"></script>
+    <script src="~/js/data-model/model-view.js" asp-append-version="true"></script>

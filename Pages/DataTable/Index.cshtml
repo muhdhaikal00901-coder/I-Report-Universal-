@@ -1,0 +1,737 @@
+@page
+@model MIS.KPI.Pages.DataTable.IndexModel
+@using MIS.KPI.Models.Data
+@{
+    ViewData["Title"] = "Data Explorer";
+
+    var totalFormulas = Model.Formulas.Count;
+    var wiredFormulas = Model.Formulas.Count(f =>
+        Model.Usage.TryGetValue(f.Id, out var u) && u.Count > 0);
+}
+@*
+    Data Explorer.
+
+    Browse  - pick an imported table and page through its rows.
+    Formulas - build a calculated column on that table. Anything saved here
+               is added to the dataset by DataCatalogService.ReadAsync, which
+               is the single read every chart, table, card and field picker
+               in the application goes through - so a formula becomes a normal
+               column everywhere at once, with nothing to wire up by hand.
+*@
+
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-3xl font-black">Data Explorer</h1>
+        <p class="mt-1 text-slate-500">
+            Browse every known MIS dataset, and build the calculated columns your visuals read.
+        </p>
+    </div>
+    <div class="flex gap-2">
+        <a asp-page="/DashboardWidget/Builder"
+           asp-route-pageKey="Dashboard"
+           class="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white">
+            Build Visual
+        </a>
+        <a asp-page="/DataLineage/Index"
+           class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">
+            Data Lineage
+        </a>
+    </div>
+</div>
+
+@* Tabs *@
+<div class="mb-6 flex flex-wrap items-center gap-1 border-b border-slate-200">
+    <a asp-page="/DataTable/Index"
+       asp-route-tab="browse"
+       asp-route-table="@Model.Data.SelectedKey"
+       class="-mb-px rounded-t-xl border-b-2 px-4 py-2.5 text-sm font-bold transition @(Model.Tab == "browse" ? "border-teal-600 text-teal-800" : "border-transparent text-slate-500 hover:text-slate-800")">
+        Browse data
+    </a>
+    <a asp-page="/DataTable/Index"
+       asp-route-tab="formulas"
+       asp-route-formulaDataset="@(string.IsNullOrWhiteSpace(Model.FormulaDatasetKey) ? Model.Data.SelectedKey : Model.FormulaDatasetKey)"
+       class="-mb-px flex items-center gap-2 rounded-t-xl border-b-2 px-4 py-2.5 text-sm font-bold transition @(Model.Tab == "formulas" ? "border-teal-600 text-teal-800" : "border-transparent text-slate-500 hover:text-slate-800")">
+        Formulas
+        @if (Model.FormulaCounts.Values.Sum() > 0)
+        {
+            <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                @Model.FormulaCounts.Values.Sum()
+            </span>
+        }
+    </a>
+</div>
+
+@if (Model.Tab == "browse")
+{
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        @foreach (var table in Model.Data.Tables)
+        {
+            var formulaCount = Model.FormulaCounts.TryGetValue(table.Key, out var count) ? count : 0;
+
+            @* link *@
+            <a asp-page="/DataTable/Index"
+               asp-route-tab="browse"
+               asp-route-table="@table.Key"
+               class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition hover:ring-teal-400">
+                <div class="font-black">@table.Label</div>
+                <div class="mt-2 text-sm text-slate-500">
+                    @table.RowCount rows · @table.Source
+                </div>
+                @if (formulaCount > 0)
+                {
+                    <div class="mt-2 inline-block rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+                        @formulaCount calculated @(formulaCount == 1 ? "column" : "columns")
+                    </div>
+                }
+            </a>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Data.SelectedKey))
+    {
+        <div class="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+            <div class="flex items-center justify-between gap-3 border-b p-5">
+                <div>
+                    <h2 class="text-xl font-black">@Model.Data.SelectedLabel</h2>
+                    <div class="text-sm text-slate-500">
+                        Showing @Model.Data.Rows.Count rows on this page.
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a asp-page="/DataTable/Index"
+                       asp-route-tab="formulas"
+                       asp-route-formulaDataset="@Model.Data.SelectedKey"
+                       class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                        Add a formula to this table
+                    </a>
+                    @* button: &#9660; *@
+                    <button type="button" data-expand-target="dataExplorerTable" aria-label="Expand" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">&#9660;</button>
+                </div>
+            </div>
+            <div id="dataExplorerTable" class="max-h-[520px] overflow-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase text-slate-500">
+                        <tr>
+                            @foreach (var header in Model.Data.Headers)
+                            {
+                                <th class="whitespace-nowrap p-3">@header</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Data.Rows)
+                        {
+                            <tr class="border-t">
+                                @foreach (var header in Model.Data.Headers)
+                                {
+                                    <td class="max-w-[320px] truncate whitespace-nowrap p-3"
+                                        title="@(row.TryGetValue(header, out var value) ? value : "")">
+                                        @(row.TryGetValue(header, out var cellValue) ? cellValue : "")
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (ViewBag.DataPagination is PaginationViewModel pagination)
+            {
+                <partial name="_Pagination" model="pagination" />
+            }
+        </div>
+    }
+}
+else
+{
+    @* ------------------------------------------------------------------
+       Formulas tab
+       ------------------------------------------------------------------ *@
+
+    <form method="get" class="mb-6 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="tab" value="formulas" />
+        <div>
+            <label for="formulaDataset" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                Table
+            </label>
+            <select id="formulaDataset" name="formulaDataset"
+                    class="w-72 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    onchange="this.form.submit()">
+                <option value="">Choose a table…</option>
+                @foreach (var dataset in Model.Datasets)
+                {
+                    var selected = dataset.Key.Equals(Model.FormulaDatasetKey, StringComparison.OrdinalIgnoreCase);
+                    var suffix = Model.FormulaCounts.TryGetValue(dataset.Key, out var n) && n > 0 ? $" ({n})" : "";
+
+                    <option value="@dataset.Key" selected="@selected">@(dataset.Label + suffix)</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+            Open
+        </button>
+    </form>
+
+    @if (string.IsNullOrWhiteSpace(Model.FormulaDatasetKey))
+    {
+        <div class="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200">
+            <div class="text-lg font-black">Pick a table to start</div>
+            <p class="mx-auto mt-2 max-w-md text-sm text-slate-500">
+                A formula belongs to one table. Choose an operation and the columns it works on,
+                and it becomes a column on that table — ready to pick as a card value, a chart
+                series, a table column or a filter.
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <div>
+                <div class="text-xs font-bold uppercase tracking-widest text-teal-700">Wiring</div>
+                <div class="mt-1 text-sm text-slate-600">
+                    <span class="font-black text-slate-900">@totalFormulas</span> @(totalFormulas == 1 ? "formula" : "formulas") on @Model.FormulaDatasetLabel ·
+                    <span class="font-black text-slate-900">@wiredFormulas</span> read by a saved visual ·
+                    <span class="font-black text-slate-900">@(totalFormulas - wiredFormulas)</span> not used yet
+                </div>
+            </div>
+            <div class="ml-auto text-xs text-slate-400">
+                Every formula is already available in the field pickers — "not used yet" only means no saved visual selects it.
+            </div>
+        </div>
+
+        <div class="grid gap-6 xl:grid-cols-5">
+
+            @* ---------------- Builder ---------------- *@
+            <div class="xl:col-span-2">
+                <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                    <h2 class="text-xl font-black">
+                        @(Model.Editing is null ? "New formula" : $"Editing “{Model.Editing.Name}”")
+                    </h2>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Steps run left to right. There is no operator precedence — the order you build is the order it calculates.
+                    </p>
+
+                    @if (!Model.CanManageFormulas)
+                    {
+                        <div class="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+                            Your role can read formulas but not change them. Ask an Admin or PIC to edit this list.
+                        </div>
+                    }
+
+                    <form method="post"
+                          asp-page-handler="SaveFormula"
+                          id="formulaForm"
+                          class="mt-5 space-y-4"
+                          data-preview-url="@Url.Page("/DataTable/Index", "PreviewFormula")">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="datasetKey" value="@Model.FormulaDatasetKey" />
+                        @if (Model.Editing is not null)
+                        {
+                            <input type="hidden" name="id" value="@Model.Editing.Id" />
+                        }
+
+                        <div>
+                            <label for="formulaName" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                                Column name
+                            </label>
+                            <input id="formulaName" name="name" required maxlength="150"
+                                   value="@(Model.Editing?.Name ?? "")"
+                                   placeholder="Resolution rate"
+                                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                            <p class="mt-1 text-xs text-slate-400">No commas — visuals store their chosen fields as a comma-separated list.</p>
+                        </div>
+
+                        @* --- First operand --- *@
+                        <div>
+                            <div class="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Start with</div>
+                            <div class="flex flex-wrap gap-2" data-operand-row>
+                                <select name="firstKind" data-operand-kind
+                                        class="w-28 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                                    <option value="field" selected="@(Model.EditingExpression.First.Kind != "number")">Column</option>
+                                    <option value="number" selected="@(Model.EditingExpression.First.Kind == "number")">Number</option>
+                                </select>
+
+                                @*
+                                    Both inputs are always submitted, never disabled: the step arrays
+                                    bind by position, so a dropped input would shift every later step
+                                    onto the wrong operator.
+                                *@
+                                <select name="firstField" data-operand-field
+                                        class="min-w-0 flex-1 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                                    <option value="">Choose a column…</option>
+                                    @foreach (var column in Model.FormulaColumns)
+                                    {
+                                        if (Model.Editing is not null &&
+                                            column.Equals(Model.Editing.Name, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            continue;
+                                        }
+
+                                        <option value="@column" selected="@(column.Equals(Model.EditingExpression.First.Field, StringComparison.OrdinalIgnoreCase))">@column</option>
+                                    }
+                                </select>
+
+                                <input type="number" step="any" name="firstNumber" data-operand-number
+                                       value="@Model.EditingExpression.First.Number"
+                                       class="hidden w-32 rounded-xl border border-slate-300 px-2 py-2 text-sm" />
+                            </div>
+                        </div>
+
+                        @* --- Steps --- *@
+                        <div>
+                            <div class="mb-1 flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wide text-slate-500">Then</span>
+                                <button type="button" id="addFormulaStep"
+                                        class="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                                    Add a step
+                                </button>
+                            </div>
+
+                            <div id="formulaSteps" class="space-y-2">
+                                @foreach (var step in Model.EditingExpression.Steps)
+                                {
+                                    <div class="flex flex-wrap gap-2" data-operand-row data-step-row>
+                                        <select name="stepOperator" class="w-36 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                                            @foreach (var op in CalculatedFieldExpression.Operators)
+                                            {
+                                                <option value="@op.Key" selected="@(op.Key.Equals(step.Operator, StringComparison.OrdinalIgnoreCase))">@op.Label</option>
+                                            }
+                                        </select>
+
+                                        <select name="stepKind" data-operand-kind class="w-24 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                                            <option value="field" selected="@(step.Operand.Kind != "number")">Column</option>
+                                            <option value="number" selected="@(step.Operand.Kind == "number")">Number</option>
+                                        </select>
+
+                                        <select name="stepField" data-operand-field class="min-w-0 flex-1 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                                            <option value="">Choose a column…</option>
+                                            @foreach (var column in Model.FormulaColumns)
+                                            {
+                                                if (Model.Editing is not null &&
+                                                    column.Equals(Model.Editing.Name, StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    continue;
+                                                }
+
+                                                <option value="@column" selected="@(column.Equals(step.Operand.Field, StringComparison.OrdinalIgnoreCase))">@column</option>
+                                            }
+                                        </select>
+
+                                        <input type="number" step="any" name="stepNumber" data-operand-number
+                                               value="@step.Operand.Number"
+                                               class="hidden w-28 rounded-xl border border-slate-300 px-2 py-2 text-sm" />
+
+                                        <button type="button" data-remove-step
+                                                class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50"
+                                                aria-label="Remove this step">
+                                            &times;
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="formulaUnit" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">Unit</label>
+                                <input id="formulaUnit" name="unit" maxlength="20" value="@(Model.Editing?.Unit ?? "")"
+                                       placeholder="% or days"
+                                       class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                                <p class="mt-1 text-xs text-slate-400">Shown as a label. The cell stays a plain number so totals still work.</p>
+                            </div>
+                            <div>
+                                <label for="formulaDecimals" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">Decimal places</label>
+                                <input id="formulaDecimals" type="number" min="0" max="6" name="decimals"
+                                       value="@(Model.Editing?.Decimals ?? 2)"
+                                       class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="formulaDescription" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                                What this measures
+                            </label>
+                            <input id="formulaDescription" name="description" maxlength="300"
+                                   value="@(Model.Editing?.Description ?? "")"
+                                   placeholder="Share of tickets closed within SLA"
+                                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="flex items-center gap-2 text-sm text-slate-700">
+                                <input type="checkbox" name="blankAsZero" value="true" class="rounded border-slate-300"
+                                       checked="@(Model.Editing?.BlankAsZero ?? false)" />
+                                Treat a blank or non-numeric cell as 0
+                            </label>
+                            <p class="pl-6 text-xs text-slate-400">
+                                Off by default. With it off, a row missing an input is left blank instead of counted as zero.
+                            </p>
+                            <label class="flex items-center gap-2 text-sm text-slate-700">
+                                <input type="checkbox" name="isActive" value="true" class="rounded border-slate-300"
+                                       checked="@(Model.Editing?.IsActive ?? true)" />
+                                Add this column to the table
+                            </label>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-2">
+                            <button type="button" id="previewFormula"
+                                    class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                                Preview
+                            </button>
+                            <button type="submit"
+                                    class="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+                                    disabled="@(!Model.CanManageFormulas)">
+                                @(Model.Editing is null ? "Save formula" : "Save changes")
+                            </button>
+                            @if (Model.Editing is not null)
+                            {
+                                <a asp-page="/DataTable/Index"
+                                   asp-route-tab="formulas"
+                                   asp-route-formulaDataset="@Model.FormulaDatasetKey"
+                                   class="rounded-xl px-3 py-2 text-sm font-bold text-slate-500 hover:text-slate-800">
+                                    Cancel
+                                </a>
+                            }
+                        </div>
+                    </form>
+
+                    <div id="formulaPreview" class="mt-5 hidden rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <div id="formulaPreviewExpression" class="font-mono text-sm text-slate-800"></div>
+                        <div id="formulaPreviewSummary" class="mt-1 text-xs text-slate-500"></div>
+                        <div class="mt-3 max-h-64 overflow-auto rounded-lg bg-white ring-1 ring-slate-200">
+                            <table class="min-w-full text-sm">
+                                <thead class="sticky top-0 bg-slate-50 text-left text-xs uppercase text-slate-500">
+                                    <tr id="formulaPreviewHead"></tr>
+                                </thead>
+                                <tbody id="formulaPreviewBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* ---------------- Saved formulas + wiring ---------------- *@
+            <div class="xl:col-span-3 space-y-4">
+                @if (Model.Formulas.Count == 0)
+                {
+                    <div class="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200">
+                        <div class="text-lg font-black">No formulas on @Model.FormulaDatasetLabel yet</div>
+                        <p class="mx-auto mt-2 max-w-md text-sm text-slate-500">
+                            Build one on the left. It appears as a column on this table straight away,
+                            and in every field picker that reads it.
+                        </p>
+                    </div>
+                }
+
+                @foreach (var formula in Model.Formulas)
+                {
+                    var expression = CalculatedFieldExpression.FromJson(formula.ExpressionJson);
+                    var usage = Model.Usage.TryGetValue(formula.Id, out var list) ? list : new List<CalculatedFieldUsage>();
+
+                    <article class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="truncate text-lg font-black">@formula.Name</h3>
+                                    @if (!string.IsNullOrWhiteSpace(formula.Unit))
+                                    {
+                                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">@formula.Unit</span>
+                                    }
+                                    @if (!formula.IsActive)
+                                    {
+                                        <span class="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-800">Not added to the table</span>
+                                    }
+                                </div>
+                                <div class="mt-1 font-mono text-sm text-slate-600">
+                                    @(expression?.Describe() ?? "(unreadable formula)")
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(formula.Description))
+                                {
+                                    <p class="mt-1 text-sm text-slate-500">@formula.Description</p>
+                                }
+                                <p class="mt-1 text-xs text-slate-400">
+                                    @formula.Decimals dp ·
+                                    @(formula.BlankAsZero ? "blanks count as 0" : "blanks leave the row blank") ·
+                                    by @(string.IsNullOrWhiteSpace(formula.CreatedBy) ? "unknown" : formula.CreatedBy)
+                                </p>
+                            </div>
+
+                            @if (Model.CanManageFormulas)
+                            {
+                                <div class="flex shrink-0 items-center gap-2">
+                                    <a asp-page="/DataTable/Index"
+                                       asp-route-tab="formulas"
+                                       asp-route-formulaDataset="@Model.FormulaDatasetKey"
+                                       asp-route-editFormulaId="@formula.Id"
+                                       class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-teal-500 hover:bg-teal-50 hover:text-teal-800">
+                                        Edit
+                                    </a>
+                                    @* form *@
+                                    <form method="post" asp-page-handler="DeleteFormula" class="inline"
+                                          onsubmit="return confirm('Delete this formula? Visuals that use it will lose that column.');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@formula.Id" />
+                                        <input type="hidden" name="datasetKey" value="@Model.FormulaDatasetKey" />
+                                        <button type="submit"
+                                                class="rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-bold text-orange-700 hover:bg-orange-50">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+
+                        @* Wiring check *@
+                        <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                            @if (usage.Count == 0)
+                            {
+                                <div class="text-sm font-bold text-slate-700">No saved visual reads this yet</div>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    It is selectable now in every picker — open
+                                    <a asp-page="/DashboardWidget/Builder" asp-route-pageKey="Dashboard" class="font-bold text-teal-700 underline">Build Visual</a>,
+                                    choose @Model.FormulaDatasetLabel, and pick <span class="font-mono">@formula.Name</span> as the card value or chart series.
+                                </p>
+                            }
+                            else
+                            {
+                                <div class="text-sm font-bold text-slate-700">
+                                    Read by @usage.Count saved @(usage.Count == 1 ? "visual" : "visuals")
+                                </div>
+                                <ul class="mt-2 space-y-1">
+                                    @foreach (var item in usage)
+                                    {
+                                        <li class="flex flex-wrap items-center gap-2 text-xs">
+                                            <span class="rounded-full bg-teal-100 px-2 py-0.5 font-bold text-teal-900">@item.Surface</span>
+                                            <a asp-page="/DashboardWidget/Builder"
+                                               asp-route-pageKey="@item.PageKey"
+                                               asp-route-editId="@item.WidgetId"
+                                               class="font-bold text-slate-800 underline decoration-slate-300 hover:decoration-teal-500">@item.Title</a>
+                                            <span class="text-slate-400">on @item.PageKey · @item.Role</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        </div>
+
+        @* Template cloned by calculated-fields.js for each new step. *@
+        <template id="formulaStepTemplate">
+            <div class="flex flex-wrap gap-2" data-operand-row data-step-row>
+                <select name="stepOperator" class="w-36 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                    @foreach (var op in CalculatedFieldExpression.Operators)
+                    {
+                        <option value="@op.Key">@op.Label</option>
+                    }
+                </select>
+
+                <select name="stepKind" data-operand-kind class="w-24 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                    <option value="field">Column</option>
+                    <option value="number">Number</option>
+                </select>
+
+                <select name="stepField" data-operand-field class="min-w-0 flex-1 rounded-xl border border-slate-300 px-2 py-2 text-sm">
+                    <option value="">Choose a column…</option>
+                    @foreach (var column in Model.FormulaColumns)
+                    {
+                        if (Model.Editing is not null &&
+                            column.Equals(Model.Editing.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        <option value="@column">@column</option>
+                    }
+                </select>
+
+                <input type="number" step="any" name="stepNumber" data-operand-number value="0"
+                       class="hidden w-28 rounded-xl border border-slate-300 px-2 py-2 text-sm" />
+
+                <button type="button" data-remove-step
+                        class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50"
+                        aria-label="Remove this step">
+                    &times;
+                </button>
+            </div>
+        </template>
+    }
+}
+
+@section Scripts {
+    @*
+        Formula builder behaviour: step rows, the Column/Number toggle, and
+        the preview. Inline rather than a file of its own because it runs on
+        this page only - the same reason layout.js's header gives for page
+        scripts living in @section Scripts.
+    *@
+    <script>
+        (() => {
+            const form = document.getElementById("formulaForm");
+            if (!form) return;
+
+            const stepsHost = document.getElementById("formulaSteps");
+            const template = document.getElementById("formulaStepTemplate");
+            const addButton = document.getElementById("addFormulaStep");
+            const previewButton = document.getElementById("previewFormula");
+
+            const panel = document.getElementById("formulaPreview");
+            const panelExpression = document.getElementById("formulaPreviewExpression");
+            const panelSummary = document.getElementById("formulaPreviewSummary");
+            const panelHead = document.getElementById("formulaPreviewHead");
+            const panelBody = document.getElementById("formulaPreviewBody");
+
+            // ----------------------------------------------------------------------
+            // Column / Number toggle
+            //
+            // Both controls stay in the DOM and stay enabled - only their visibility
+            // changes. The step arrays bind by position on the server, so a control
+            // that stopped being submitted would shift every later step onto the
+            // wrong operator.
+            // ----------------------------------------------------------------------
+
+            function syncRow(row) {
+                if (!row) return;
+
+                const kind = row.querySelector("[data-operand-kind]");
+                const field = row.querySelector("[data-operand-field]");
+                const number = row.querySelector("[data-operand-number]");
+                if (!kind || !field || !number) return;
+
+                const isNumber = kind.value === "number";
+                field.classList.toggle("hidden", isNumber);
+                number.classList.toggle("hidden", !isNumber);
+            }
+
+            function syncAllRows() {
+                form.querySelectorAll("[data-operand-row]").forEach(syncRow);
+            }
+
+            form.addEventListener("change", (event) => {
+                if (event.target.matches("[data-operand-kind]")) {
+                    syncRow(event.target.closest("[data-operand-row]"));
+                }
+            });
+
+            // ----------------------------------------------------------------------
+            // Steps
+            // ----------------------------------------------------------------------
+
+            if (addButton && template && stepsHost) {
+                addButton.addEventListener("click", () => {
+                    const row = template.content.firstElementChild.cloneNode(true);
+                    stepsHost.appendChild(row);
+                    syncRow(row);
+                    row.querySelector("select")?.focus();
+                });
+            }
+
+            form.addEventListener("click", (event) => {
+                const remove = event.target.closest("[data-remove-step]");
+                if (!remove) return;
+                remove.closest("[data-step-row]")?.remove();
+            });
+
+            // ----------------------------------------------------------------------
+            // Preview
+            // ----------------------------------------------------------------------
+
+            function showPanel(message, isError) {
+                if (!panel) return;
+                panel.classList.remove("hidden");
+                panelExpression.textContent = message;
+                panelExpression.classList.toggle("text-orange-700", !!isError);
+                panelSummary.textContent = "";
+                panelHead.innerHTML = "";
+                panelBody.innerHTML = "";
+            }
+
+            function renderPreview(payload) {
+                panel.classList.remove("hidden");
+                panelExpression.classList.remove("text-orange-700");
+                panelExpression.textContent = payload.formula || "—";
+
+                const total = Number(payload.totalRows || 0);
+                const blank = Number(payload.blankRows || 0);
+                const filled = total - blank;
+
+                panelSummary.textContent = blank > 0
+                    ? `${filled.toLocaleString()} of ${total.toLocaleString()} rows produce a value — ${blank.toLocaleString()} come out blank.`
+                    : `All ${total.toLocaleString()} rows produce a value.`;
+
+                const columns = (payload.columns || []).slice();
+                columns.push(payload.resultColumn);
+
+                panelHead.innerHTML = "";
+                columns.forEach((column, index) => {
+                    const cell = document.createElement("th");
+                    cell.className = index === columns.length - 1
+                        ? "whitespace-nowrap px-3 py-2 text-teal-800"
+                        : "whitespace-nowrap px-3 py-2";
+                    cell.textContent = column;
+                    panelHead.appendChild(cell);
+                });
+
+                panelBody.innerHTML = "";
+                (payload.rows || []).forEach((row) => {
+                    const tr = document.createElement("tr");
+                    tr.className = "border-t border-slate-100";
+
+                    columns.forEach((column, index) => {
+                        const td = document.createElement("td");
+                        const value = row[column] ?? "";
+                        const isResult = index === columns.length - 1;
+
+                        td.className = isResult
+                            ? "whitespace-nowrap px-3 py-2 font-bold text-teal-800"
+                            : "whitespace-nowrap px-3 py-2 text-slate-600";
+
+                        // A blank result is the formula saying "undefined for this
+                        // row", which is different from an empty source cell. Say so
+                        // rather than leaving the reader to guess.
+                        td.textContent = (isResult && value === "") ? "— blank" : value;
+                        tr.appendChild(td);
+                    });
+
+                    panelBody.appendChild(tr);
+                });
+            }
+
+            if (previewButton) {
+                previewButton.addEventListener("click", async () => {
+                    const url = form.dataset.previewUrl;
+                    if (!url) return;
+
+                    previewButton.disabled = true;
+                    showPanel("Working it out…", false);
+
+                    try {
+                        const response = await fetch(url, {
+                            method: "POST",
+                            body: new FormData(form),
+                            headers: { "X-Requested-With": "XMLHttpRequest" }
+                        });
+
+                        if (!response.ok) throw new Error(`Preview failed (HTTP ${response.status}).`);
+
+                        const payload = await response.json();
+
+                        if (!payload || payload.ok === false) {
+                            showPanel(payload?.message || "This formula could not be worked out.", true);
+                            return;
+                        }
+
+                        renderPreview(payload);
+                    } catch (error) {
+                        showPanel(error.message || "The preview could not be loaded.", true);
+                    } finally {
+                        previewButton.disabled = false;
+                    }
+                });
+            }
+
+            syncAllRows();
+        })();
+    </script>
+}

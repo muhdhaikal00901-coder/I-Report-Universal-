@@ -1,0 +1,372 @@
+@page
+@model MIS.KPI.Pages.Member.RolesModel
+@{
+    ViewData["Title"] = "Member roles";
+}
+@*
+    Member roles. Lists everyone who can hold a role and lets an
+    administrator appoint Admin, PIC or User.
+
+    Administrator only - the whole Member section is gated on Roles.Admin in
+    AccessPolicy. A PIC manages data, not people.
+
+    Anyone not appointed is a User. That is not a default written on this
+    page: it is what Roles.Normalise returns for a blank or unrecognised
+    value, so it holds for a brand-new signup and for a domain member nobody
+    has touched here.
+*@
+@* page header: title and description *@
+<div class="mb-6">
+    @* title: Member roles *@
+    <h1 class="text-3xl font-black">Member roles</h1>
+    <p class="mt-1 text-slate-500">
+        @if (Model.FromDirectory)
+        {
+            <text>Directory members. Anyone not appointed a role has read-only access.</text>
+        }
+        else
+        {
+            <text>Local accounts. Anyone not appointed a role has read-only access.</text>
+        }
+    </p>
+    @* Says WHY the directory is or is not contributing to the list, so
+       "nobody from the domain is here" can be told apart from "company
+       sign-in is switched off" without opening a log file. *@
+    @* text: company sign-in status *@
+    <p class="mt-1 text-xs text-slate-400">@Model.DirectoryStatus</p>
+</div>
+
+@* alert: error message *@
+@if (TempData["Error"] is string error && !string.IsNullOrWhiteSpace(error))
+{
+    <div class="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700" role="alert">@error</div>
+}
+@* alert: success message *@
+@if (TempData["Success"] is string ok && !string.IsNullOrWhiteSpace(ok))
+{
+    <div class="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700" role="status">@ok</div>
+}
+
+@* panel: members *@
+<div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    @* Role summary. Each card is also a one-click filter for that role,
+       and shows how many members hold it right now. *@
+    @* card role: one card per role (count + filter) *@
+    <div class="grid gap-3 md:grid-cols-3">
+        @foreach (var r in Roles.All)
+        {
+            var count = Model.Members.Count(m => Roles.Is(m.Role, r));
+            @* card role: click to filter by this role *@
+            <button type="button" class="rounded-xl border border-slate-200 p-4 text-left transition hover:bg-slate-50"
+                    data-mr-role-card="@r" aria-pressed="false" title="Show only @r members">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">@r</span>
+                    @* card role: member count *@
+                    <span class="w-7 rounded-full bg-slate-100 py-0.5 text-center text-xs font-black text-slate-700">@count</span>
+                </div>
+                <div class="mt-1 text-xs text-slate-500">@Roles.Describe(r)</div>
+            </button>
+        }
+    </div>
+
+    @* Search and filters. Client-side over the rows already on the page, so
+       nothing is re-queried and an appointment made below keeps the filter
+       (the state is remembered for this browser tab). *@
+    @{
+        var departments = Model.Members
+            .Select(m => (m.Department ?? "").Trim())
+            .Where(d => d.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var sources = Model.Members
+            .Select(m => (m.Source ?? "").Trim())
+            .Where(x => x.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+    @* toolbar: search and filters *@
+    <div class="mt-6 flex flex-wrap items-end gap-3" id="mrToolbar">
+        <div class="flex w-64 flex-1 flex-col gap-1">
+            <label for="mrSearch" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Search</label>
+            @* search: name, username, title, department, email *@
+            <input id="mrSearch" type="search" autocomplete="off"
+                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                   placeholder="Name, username@(Model.FromDirectory ? ", title, department or email" : "")" />
+        </div>
+        <div class="flex w-40 flex-col gap-1">
+            <label for="mrRole" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Role</label>
+            @* filter: role *@
+            <select id="mrRole" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">All roles</option>
+                @foreach (var r in Roles.All)
+                {
+                    <option value="@r">@r</option>
+                }
+            </select>
+        </div>
+        @if (departments.Count > 0)
+        {
+            <div class="flex w-40 flex-col gap-1">
+                <label for="mrDept" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Department</label>
+                @* filter: department *@
+                <select id="mrDept" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">All departments</option>
+                    @foreach (var d in departments)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+            </div>
+        }
+        @if (sources.Count > 1)
+        {
+            <div class="flex w-40 flex-col gap-1">
+                <label for="mrSource" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Account</label>
+                @* filter: account type (local / directory) *@
+                <select id="mrSource" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">All accounts</option>
+                    @foreach (var x in sources)
+                    {
+                        <option value="@x">@x</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="flex flex-col gap-1">
+            @* button: Clear search and filters *@
+            <button type="button" id="mrClear" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold hover:bg-slate-50">Clear</button>
+        </div>
+        @* text: result count *@
+        <div class="ml-auto text-sm text-slate-500" id="mrCount" aria-live="polite"></div>
+    </div>
+
+    <div class="mt-4 overflow-x-auto">
+        @* table: members *@
+        <table class="w-full text-sm" id="mrTable">
+            @* table: header *@
+            <thead>
+                <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                    <th class="py-3 pr-4">Name</th>
+                    <th class="py-3 pr-4">Username</th>
+                    @if (Model.FromDirectory)
+                    {
+                        <th class="py-3 pr-4">Title</th>
+                        <th class="py-3 pr-4">Department</th>
+                        <th class="py-3 pr-4">Email</th>
+                    }
+                    <th class="py-3 pr-4">Role</th>
+                    <th class="py-3">Appoint</th>
+                </tr>
+            </thead>
+            @* table: rows *@
+            <tbody>
+                @if (Model.Members.Count == 0)
+                {
+                    @* row: no members at all *@
+                    <tr><td colspan="7" class="py-6 text-center text-slate-500">No members found.</td></tr>
+                }
+                @foreach (var m in Model.Members)
+                {
+                    var pill = Roles.IsAdmin(m.Role) ? "bg-teal-50 text-teal-700"
+                             : Roles.IsPic(m.Role) ? "bg-amber-50 text-amber-700"
+                             : "bg-slate-100 text-slate-600";
+                    @* row: one member (data-mr-* used by the filters) *@
+                    <tr class="border-b border-slate-100"
+                        data-mr-row="1"
+                        data-mr-role="@Roles.Normalise(m.Role)"
+                        data-mr-dept="@(m.Department ?? "")"
+                        data-mr-source="@(m.Source ?? "")"
+                        data-mr-text="@($"{m.DisplayName} {m.Username} {m.Title} {m.Department} {m.Email}".ToLowerInvariant())">
+                        <td class="py-3 pr-4 font-semibold">@m.DisplayName</td>
+                        <td class="py-3 pr-4 text-slate-500">@m.Username</td>
+                        @if (Model.FromDirectory)
+                        {
+                            <td class="py-3 pr-4 text-slate-500">@m.Title</td>
+                            <td class="py-3 pr-4 text-slate-500">@m.Department</td>
+                            <td class="py-3 pr-4 text-slate-500">@m.Email</td>
+                        }
+                        <td class="py-3 pr-4">
+                            @* badge: current role *@
+                            <span class="rounded-full px-2 py-0.5 text-xs font-bold @pill">@m.Role</span>
+                        </td>
+                        <td class="py-3">
+                            @* form: appoint a role for this member *@
+                            <form method="post" class="flex items-center gap-2">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="username" value="@m.Username" />
+                                @* dropdown: role field *@
+                                <select name="role" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                    @foreach (var r in Roles.All)
+                                    {
+                                        <option value="@r" selected="@(Roles.Is(m.Role, r) ? "selected" : null)">@r</option>
+                                    }
+                                </select>
+                                @* button: Save *@
+                                <button class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white">Save</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Members.Count > 0)
+                {
+                    @* row: nothing matches the filters *@
+                    <tr id="mrNoMatch" style="display:none">
+                        <td colspan="7" class="py-6 text-center text-slate-500">No members match these filters.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="mt-4 text-xs text-slate-400">
+        @* note: last-admin rule *@
+        The last administrator cannot be demoted - appoint another first, or nobody
+        will be able to reach this page to put one back.
+    </p>
+</div>
+
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+
+            // filter script: elements
+            var table = document.getElementById('mrTable');
+            if (!table) return;
+
+            var rows = Array.prototype.slice.call(table.querySelectorAll('tr[data-mr-row]'));
+            var noMatch = document.getElementById('mrNoMatch');
+            var search = document.getElementById('mrSearch');
+            var role = document.getElementById('mrRole');
+            var dept = document.getElementById('mrDept');
+            var source = document.getElementById('mrSource');
+            var clear = document.getElementById('mrClear');
+            var count = document.getElementById('mrCount');
+            var cards = Array.prototype.slice.call(document.querySelectorAll('[data-mr-role-card]'));
+
+            // Remembered for this tab only: saving a role reloads the page,
+            // and losing the filter on every save is what makes a long list
+            // tiring to work through.
+            // filter script: remembered filter (this tab only)
+            var KEY = 'MIS-member-roles-filter';
+            var ACTIVE = ['border-teal-600', 'bg-teal-50', 'ring-2', 'ring-teal-200'];
+
+            function lower(v) { return (v || '').toString().trim().toLowerCase(); }
+
+            // filter script: save filter state
+            function save() {
+                try {
+                    sessionStorage.setItem(KEY, JSON.stringify({
+                        q: search ? search.value : '',
+                        role: role ? role.value : '',
+                        dept: dept ? dept.value : '',
+                        source: source ? source.value : ''
+                    }));
+                } catch (e) { }
+            }
+
+            // filter script: restore filter state
+            function restore() {
+                var s = null;
+                try { s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { }
+                if (!s) return;
+                if (search) search.value = s.q || '';
+                setSelect(role, s.role);
+                setSelect(dept, s.dept);
+                setSelect(source, s.source);
+            }
+
+            // Only takes a saved value that still exists - a department that
+            // has since disappeared must not leave the list silently empty.
+            // filter script: set a dropdown only if the value still exists
+            function setSelect(sel, value) {
+                if (!sel || !value) return;
+                var ok = Array.prototype.some.call(sel.options, function (o) { return o.value === value; });
+                if (ok) sel.value = value;
+            }
+
+            // filter script: show/hide rows, update count and role cards
+            function apply() {
+                var q = lower(search && search.value);
+                var terms = q ? q.split(/\s+/) : [];
+                var r = lower(role && role.value);
+                var d = lower(dept && dept.value);
+                var src = lower(source && source.value);
+                var shown = 0;
+
+                rows.forEach(function (tr) {
+                    var text = tr.getAttribute('data-mr-text') || '';
+                    var ok = terms.every(function (t) { return text.indexOf(t) >= 0; })
+                        && (!r || lower(tr.getAttribute('data-mr-role')) === r)
+                        && (!d || lower(tr.getAttribute('data-mr-dept')) === d)
+                        && (!src || lower(tr.getAttribute('data-mr-source')) === src);
+                    // style.display, not a class: the shared table pager in
+                    // site.js pages through whatever style.display leaves.
+                    tr.style.display = ok ? '' : 'none';
+                    if (ok) shown++;
+                });
+
+                if (noMatch) noMatch.style.display = shown === 0 && rows.length > 0 ? '' : 'none';
+                if (count) {
+                    count.textContent = shown === rows.length
+                        ? rows.length + ' member' + (rows.length === 1 ? '' : 's')
+                        : 'Showing ' + shown + ' of ' + rows.length;
+                }
+
+                cards.forEach(function (c) {
+                    var on = !!r && lower(c.getAttribute('data-mr-role-card')) === r;
+                    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    // Full class names written out so the Tailwind build finds them.
+                    ACTIVE.forEach(function (cls) { c.classList.toggle(cls, on); });
+                    c.classList.toggle('border-slate-200', !on);
+                });
+
+                save();
+            }
+
+            var timer = null;
+            if (search) {
+                // filter script: search as you type
+                search.addEventListener('input', function () {
+                    clearTimeout(timer);
+                    timer = setTimeout(apply, 120);
+                });
+                // filter script: Esc clears the search
+                search.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') { search.value = ''; apply(); }
+                });
+            }
+            // filter script: dropdown changes
+            [role, dept, source].forEach(function (sel) {
+                if (sel) sel.addEventListener('change', apply);
+            });
+
+            // filter script: role cards act as role filter
+            cards.forEach(function (c) {
+                c.addEventListener('click', function () {
+                    if (!role) return;
+                    var v = c.getAttribute('data-mr-role-card');
+                    // A second click on the active card clears it.
+                    role.value = lower(role.value) === lower(v) ? '' : v;
+                    apply();
+                });
+            });
+
+            if (clear) {
+                // filter script: Clear button
+                clear.addEventListener('click', function () {
+                    if (search) search.value = '';
+                    [role, dept, source].forEach(function (sel) { if (sel) sel.value = ''; });
+                    apply();
+                    if (search) search.focus();
+                });
+            }
+
+            // filter script: start
+            restore();
+            apply();
+        })();
+    </script>
+}

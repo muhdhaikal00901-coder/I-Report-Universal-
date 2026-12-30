@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="System health"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0f766e"/></marker><linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#083a37"/></linearGradient><linearGradient id="cv2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#241e7a"/></linearGradient></defs><rect width="760" height="440" fill="#f1f5f9"/><rect x="18" y="18" width="724" height="404" rx="14" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<path d="M32 18 H728 a14 14 0 0 1 14 14 V46 H18 V32 a14 14 0 0 1 14 -14 z" fill="#111827"/>
+<text x="36" y="38" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#e2e8f0" font-weight="700" text-anchor="start">MIS KPI Dashboard</text>
+<rect x="18" y="46" width="138" height="376" rx="0" fill="#111827" stroke="#111827" stroke-width="1.4"/>
+<text x="36" y="75" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Dashboard</text>
+<text x="36" y="102" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">IT Performance</text>
+<text x="36" y="129" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Cybersecurity</text>
+<text x="36" y="156" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Data Explorer</text>
+<text x="36" y="183" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Widget Builder</text>
+<rect x="26" y="195" width="122" height="22" rx="6" fill="#0f766e" stroke="#0f766e" stroke-width="1.4"/>
+<text x="36" y="210" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#ffffff" font-weight="800" text-anchor="start">Manual</text>
+<text x="172" y="76" font-family="system-ui,Segoe UI,Arial" font-size="16" fill="#0f172a" font-weight="800" text-anchor="start">System health</text>
+<rect x="172" y="96" width="572" height="42" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<circle cx="196" cy="117" r="6" fill="#059669"/>
+<text x="216" y="114" font-family="system-ui,Segoe UI,Arial" font-size="12" fill="#0f172a" font-weight="800" text-anchor="start">SQL Server</text>
+<text x="216" y="130" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">Connected to database “IReport”.</text>
+<rect x="172" y="146" width="572" height="42" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<circle cx="196" cy="167" r="6" fill="#d97706"/>
+<text x="216" y="164" font-family="system-ui,Segoe UI,Arial" font-size="12" fill="#0f172a" font-weight="800" text-anchor="start">Company sign-in</text>
+<text x="216" y="180" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">Switched off in settings.</text>
+<rect x="172" y="196" width="572" height="42" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<circle cx="196" cy="217" r="6" fill="#059669"/>
+<text x="216" y="214" font-family="system-ui,Segoe UI,Arial" font-size="12" fill="#0f172a" font-weight="800" text-anchor="start">SharePoint sync</text>
+<text x="216" y="230" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">2 links saved. Last run succeeded.</text>
+<rect x="172" y="246" width="572" height="42" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<circle cx="196" cy="267" r="6" fill="#059669"/>
+<text x="216" y="264" font-family="system-ui,Segoe UI,Arial" font-size="12" fill="#0f172a" font-weight="800" text-anchor="start">Scheduled sync</text>
+<text x="216" y="280" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">Every 60 minutes.</text>
+<rect x="172" y="296" width="572" height="42" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<circle cx="196" cy="317" r="6" fill="#e11d48"/>
+<text x="216" y="314" font-family="system-ui,Segoe UI,Arial" font-size="12" fill="#0f172a" font-weight="800" text-anchor="start">Import folder</text>
+<text x="216" y="330" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">Path does not exist on this server.</text>
+<rect x="172" y="356" width="176" height="34" rx="9" fill="#0f766e" stroke="#0f766e" stroke-width="1.4"/>
+<text x="260" y="378" font-family="system-ui,Segoe UI,Arial" font-size="11" fill="#fff" font-weight="800" text-anchor="middle">Test connection</text>
+<text x="364" y="378" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#94a3b8" font-weight="400" text-anchor="start">Runs a real sync and reports what came back.</text></svg>

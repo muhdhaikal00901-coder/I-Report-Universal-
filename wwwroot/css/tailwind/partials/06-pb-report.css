@@ -1,0 +1,321 @@
+/* ============================================================
+           Power BI-style report layout (pb-*) - prototype on IT Performance.
+           TILE grid across the top, content and a persistent filter rail
+           below. Filters apply page-wide, not per table.
+           ============================================================ */
+.pb-TILEs {
+    --tile-min-width: 150px;   /* card width: raise it for wider cards, lower it for more cards per row */
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(var(--tile-min-width),1fr));
+    gap: .55rem;
+    margin-bottom: .8rem;
+}
+/* auto-fit + minmax(Npx,1fr) refuses to go narrower than Npx per
+           column - fine once there's room for at least one column, but on
+           a narrow window even one 270-340px-minimum column may not fit
+           beside the sidebar. Below this width, drop to one column so
+           content shrinks to fit instead of forcing the page wider. */
+@media (max-width: 900px) {
+    .pb-TILEs, .pb-chart-row, .pb-table-row, .kd-chart-row {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+.pb-TILE-sub {
+    font-size: 13px;
+    opacity: .7;
+}
+
+
+.pb-body {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 230px;
+    gap: .8rem;
+    align-items: start;
+}
+
+@media (max-width:1150px) {
+    .pb-body {
+        grid-template-columns: 1fr;
+    }
+}
+
+.pb-rail {
+    background: theme('colors.white');
+    border: 1px solid theme('colors.slate.200');
+    border-radius: 11px;
+    padding: .8rem;
+    position: sticky;
+    top: .5rem;
+}
+
+.pb-rail-head {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: theme('colors.slate.900');
+}
+
+.pb-rail-note {
+    font-size: 10.5px;
+    color: theme('colors.slate.400');
+    margin: .15rem 0 .7rem;
+    line-height: 1.4;
+}
+
+.pb-rail-body {
+    display: grid;
+    gap: .6rem;
+}
+
+.rpt-gf-field {
+    display: grid;
+    gap: .2rem;
+}
+
+.rpt-gf-label {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: theme('colors.slate.500');
+}
+
+.rpt-gf-select {
+    width: 100%;
+    font-size: 11.5px !important;
+    padding: .36rem .45rem;
+    border: 1px solid theme('colors.slate.300');
+    border-radius: 6px;
+    background: theme('colors.white');
+    color: theme('colors.slate.700');
+}
+
+    .rpt-gf-select:focus {
+        outline: none;
+        border-color: theme('colors.teal.700');
+    }
+
+.rpt-gf-select-on {
+    border-color: theme('colors.teal.700');
+    background: theme('colors.teal.50');
+    color: theme('colors.teal.700');
+    font-weight: 600 !important;
+}
+
+.rpt-gf-reset {
+    margin-top: .3rem;
+    width: 100%;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    padding: .4rem;
+    border: 1px solid theme('colors.slate.300');
+    border-radius: 6px;
+    background: theme('colors.slate.900');
+    color: theme('colors.white');
+    cursor: pointer;
+}
+
+    .rpt-gf-reset:hover {
+        background: theme('colors.teal.700');
+    }
+
+.rpt-gf-empty {
+    font-size: 11px;
+    color: theme('colors.slate.400');
+}
+
+/* Main dashboard report layout additions */
+.pb-main {
+    display: grid;
+    gap: .8rem;
+    min-width: 0;
+}
+
+.pb-chart-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(270px,1fr));
+    gap: .8rem;
+}
+
+.pb-table-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(340px,1fr));
+    gap: .8rem;
+}
+
+.pb-chart {
+    height: 300px;
+    padding: .8rem .7rem .7rem;
+}
+
+    .pb-chart canvas {
+        height: 100% !important;
+    }
+
+.pb-fy-form {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+.pb-fy-label {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: theme('colors.slate.500');
+}
+
+.pb-fy-select {
+    font-size: 11.5px !important;
+    padding: .36rem .5rem;
+    border: 1px solid theme('colors.slate.300');
+    border-radius: 7px;
+    background: theme('colors.white');
+}
+
+.pb-mini {
+    display: grid;
+    gap: .3rem;
+    margin-top: .35rem;
+}
+
+    .pb-mini > div {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 11px;
+        color: theme('colors.slate.500');
+        padding: .25rem .45rem;
+        background: theme('colors.slate.50');
+        border-radius: 5px;
+    }
+
+    .pb-mini b {
+        font-size: 13px !important;
+        color: theme('colors.slate.900');
+    }
+
+/* Grouped rows with drill-down, and per-column colour scales. */
+.rpt-grp-pick {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.rpt-grp-sel {
+    width: auto !important;
+    min-width: 110px;
+}
+
+.rpt-grp-row {
+    cursor: pointer;
+    background: theme('colors.slate.100') !important;
+    border-top: 1px solid #dbe3ec;
+}
+
+    .rpt-grp-row:hover {
+        background: #e6eef7 !important;
+    }
+
+    .rpt-grp-row > td {
+        font-weight: 700 !important;
+        color: theme('colors.slate.900');
+        padding: .4rem .6rem !important;
+    }
+
+.rpt-grp-label {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    white-space: nowrap;
+}
+
+.rpt-grp-tog {
+    color: theme('colors.teal.700');
+    font-size: 12px;
+    line-height: 1;
+}
+
+.rpt-grp-n {
+    font-size: 9.5px;
+    font-weight: 700;
+    background: theme('colors.slate.300');
+    color: theme('colors.slate.600');
+    border-radius: 99px;
+    padding: 1px 6px;
+}
+
+.rpt-grp-child > td:first-child {
+    color: theme('colors.slate.500');
+}
+
+/* Cross-filter chip - makes a chart-driven selection visible so the
+           page is never filtered in a way the user cannot see or undo. */
+.xf-bar {
+    display: none;
+}
+
+.xf-bar-on {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .7rem;
+    padding: .45rem .7rem;
+    background: theme('colors.emerald.50');
+    border: 1px solid theme('colors.teal.200');
+    border-radius: 9px;
+}
+
+.xf-cap {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: theme('colors.teal.700');
+}
+
+.xf-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: .28rem .6rem;
+    background: theme('colors.teal.700');
+    color: theme('colors.white');
+    border: 0;
+    border-radius: 99px;
+    cursor: pointer;
+}
+
+    .xf-chip:hover {
+        background: #115e56;
+    }
+
+.xf-x {
+    font-size: 14px;
+    line-height: 1;
+    opacity: .8;
+}
+
+/* Totals footer: sticks to the bottom of the scroll area so the
+           figure stays in view while the rows scroll under it. */
+.rpt-tot-row > td {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: theme('colors.slate.900') !important;
+    color: theme('colors.white') !important;
+    font-weight: 700 !important;
+    font-size: 12px !important;
+    padding: .45rem .6rem !important;
+    border-top: 2px solid theme('colors.teal.700');
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.rpt-tot-label {
+    text-align: left !important;
+    letter-spacing: .04em;
+}

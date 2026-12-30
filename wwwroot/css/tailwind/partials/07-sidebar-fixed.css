@@ -1,0 +1,87 @@
+/* ============================================================
+           Sidebar: fixed to the viewport with its own scrollbar, so page
+           content scrolls independently and the nav stays put. The burger
+           collapses it to a narrow rail.
+           ============================================================ */
+@media (min-width: 1024px) {
+    .app-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 18rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        transition: width .18s ease;
+        z-index: 40;
+    }
+
+    .app-shell > .app-main-area {
+        margin-left: 18rem;
+        transition: margin-left .18s ease;
+    }
+
+    .app-sidebar.sidebar-collapsed {
+        width: 3.25rem;
+        overflow-x: hidden;
+    }
+
+        .app-sidebar.sidebar-collapsed .sidebar-brand,
+        .app-sidebar.sidebar-collapsed nav {
+            display: none;
+        }
+
+    .app-shell.sidebar-is-collapsed > .app-main-area {
+        margin-left: 3.25rem;
+    }
+}
+
+/* Slim scrollbar so the nav does not gain a heavy native bar. */
+.app-sidebar::-webkit-scrollbar {
+    width: 7px;
+}
+
+.app-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(148,163,184,.35);
+    border-radius: 99px;
+}
+
+.app-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-burger {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    /* Sits against the sidebar's right edge, on the boundary with the
+               content, which is where the eye expects a collapse control. */
+    align-items: flex-end;
+    width: 100%;
+    padding: .85rem 1.1rem;
+    background: rgba(2,6,23,.92);
+    border: 0;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+}
+
+    .sidebar-burger span {
+        display: block;
+        height: 2px;
+        width: 20px;
+        border-radius: 2px;
+        background: theme('colors.teal.300');
+        transition: all .18s ease;
+    }
+
+    .sidebar-burger:hover span {
+        background: theme('colors.teal.200');
+    }
+
+.app-sidebar.sidebar-collapsed .sidebar-burger {
+    padding: .85rem .9rem;
+}

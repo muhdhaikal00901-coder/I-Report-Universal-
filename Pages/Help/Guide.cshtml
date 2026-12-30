@@ -1,0 +1,393 @@
+@page
+@model MIS.KPI.Pages.Help.GuideModel
+@using Microsoft.AspNetCore.Html
+@{
+    ViewData["Title"] = "Get started";
+
+    // **bold** and `code`. Two emphasis styles do not justify a markdown
+    // dependency, and the source strings stay readable in the model.
+    Func<string, IHtmlContent> fmt = raw =>
+    {
+        var s = System.Net.WebUtility.HtmlEncode(raw ?? "");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\*\*(.+?)\*\*", "<b>$1</b>");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"`(.+?)`", "<code>$1</code>");
+        return Html.Raw(s);
+    };
+
+    var stepIndex = 0;
+}
+@*
+    Five lessons, worked through with the system open in another tab. Each
+    step is a page: picture, one action, and how you know it worked.
+
+    Every step is rendered into the markup rather than fetched one at a time,
+    so Ctrl+F finds anything, Print produces the whole thing, and the content
+    is readable even if the script never runs. The script adds the turning and
+    the tick marks - it is not what makes this work.
+*@
+
+<div class="tut-head no-print">
+    <div>
+        <div class="tut-kicker">Tutorial</div>
+        <h1>Get started</h1>
+        <p>
+            @Model.Lessons.Count lessons, @Model.StepCount steps, about
+            @Model.Lessons.Sum(x => x.Minutes) minutes. Open the system in another tab and work along.
+        </p>
+    </div>
+    <div class="tut-actions">
+        @* button: back to the lesson list *@
+        <button type="button" data-tut-home class="btn-ghost">All lessons</button>
+        @* link: the reference book *@
+        <a asp-page="/Help/Index" class="btn-ghost">Handbook</a>
+        @* button: print every step *@
+        <button type="button" onclick="window.print()" class="btn-ghost">Print</button>
+    </div>
+</div>
+
+<div class="tut-bar no-print"><span data-tut-bar></span></div>
+
+@* ---------------------------------------------------------------- menu *@
+<section class="tut-menu" id="tutMenu">
+    @foreach (var lesson in Model.Lessons)
+    {
+        <article class="tut-card accent-@lesson.Accent" data-tut-lesson="@lesson.Number">
+            <div class="tut-card-no">@lesson.Number</div>
+            <div class="tut-card-body">
+                <h2>@lesson.Title</h2>
+                <p>@lesson.Blurb</p>
+                <div class="tut-card-meta">
+                    <span>@lesson.Steps.Count steps</span>
+                    <span>·</span>
+                    <span>@lesson.Minutes min</span>
+                    <span class="tut-card-done" data-lesson-done="@lesson.Number"></span>
+                </div>
+            </div>
+            @* button: start this lesson *@
+            <button type="button" class="tut-card-go" data-tut-start="@lesson.Number">Start &rarr;</button>
+        </article>
+    }
+
+    <p class="tut-foot">
+        Reference material — every setting, every rule, and the reasoning —
+        lives in the <a asp-page="/Help/Index">Handbook</a>. This is the walkthrough.
+    </p>
+</section>
+
+@* --------------------------------------------------------------- steps *@
+<section class="tut-reader" id="tutReader" hidden>
+    @foreach (var lesson in Model.Lessons)
+    {
+        @foreach (var step in lesson.Steps)
+        {
+            var mine = stepIndex++;
+            var ofN = lesson.Steps.IndexOf(step) + 1;
+
+            <article class="tut-step accent-@lesson.Accent"
+                     data-tut-step="@mine"
+                     data-tut-of="@lesson.Number">
+
+                <div class="tut-visual">
+                    <img src="~/images/guide/@step.Image" alt="" aria-hidden="true" loading="lazy" />
+                </div>
+
+                <div class="tut-text">
+                    <div class="tut-crumb">
+                        Lesson @lesson.Number · @lesson.Title
+                        <span>Step @ofN of @lesson.Steps.Count</span>
+                    </div>
+
+                    <h2>@step.Title</h2>
+
+                    <div class="tut-do">
+                        <b>Do this</b>
+                        <p>@fmt(step.Do)</p>
+                    </div>
+
+                    <div class="tut-check">
+                        <b>You will know it worked when</b>
+                        <p>@fmt(step.Check)</p>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(step.Note))
+                    {
+                        <details class="tut-why">
+                            <summary>Why it behaves this way</summary>
+                            <p>@fmt(step.Note)</p>
+                        </details>
+                    }
+
+                    @* button: mark this step done *@
+                    <button type="button" class="tut-tick" data-tut-tick="@mine">
+                        <span class="tut-tick-box" aria-hidden="true"></span>
+                        <span data-tut-tick-label>Mark this step done</span>
+                    </button>
+                </div>
+            </article>
+        }
+    }
+
+    <article class="tut-step is-plate" data-tut-step="@stepIndex">
+        <img src="~/images/guide/19-end.svg" alt="That is the tour. Come back to the Handbook or System health." loading="lazy" />
+    </article>
+</section>
+
+<div class="tut-nav no-print" id="tutNav" hidden>
+    @* button: previous step *@
+    <button type="button" data-tut-prev class="btn-ghost">&larr; Back</button>
+    <span class="tut-count" data-tut-count></span>
+    @* button: next step *@
+    <button type="button" data-tut-next class="btn-go">Next &rarr;</button>
+</div>
+
+@section Styles {
+    <style>
+        .tut-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+        .tut-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #0f766e; }
+        .tut-head h1 { margin: .15rem 0 .35rem; font-size: 2rem; font-weight: 900; letter-spacing: -.02em; color: #0f172a; }
+        .tut-head p { margin: 0; color: #64748b; font-size: .92rem; }
+        .tut-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+        .btn-ghost { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 12px; padding: .55rem 1rem; font: 700 .82rem inherit; cursor: pointer; }
+        .btn-ghost:hover { border-color: #0f766e; color: #0f766e; }
+        .btn-go { border: 0; background: #0f766e; color: #fff; border-radius: 12px; padding: .62rem 1.3rem; font: 700 .85rem inherit; cursor: pointer; }
+        .btn-go:hover { background: #115e56; }
+        .btn-go:disabled, .btn-ghost:disabled { opacity: .4; cursor: default; }
+
+        .tut-bar { height: 4px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-bottom: 1.5rem; }
+        .tut-bar span { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #0f766e, #14b8a6); transition: width .35s ease; }
+
+        /* ---- lesson menu ---- */
+        .tut-menu { display: grid; gap: .9rem; }
+        .tut-card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 1.1rem;
+                    background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.1rem 1.3rem;
+                    box-shadow: 0 2px 12px rgba(15,23,42,.04); transition: border-color .15s, transform .15s; }
+        .tut-card:hover { border-color: #0f766e; transform: translateY(-1px); }
+        .accent-indigo.tut-card:hover { border-color: #4f46e5; }
+        .tut-card-no { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+                       background: #ccfbf1; color: #0f766e; font-size: 1.15rem; font-weight: 900; }
+        .accent-indigo .tut-card-no { background: #e0e7ff; color: #4f46e5; }
+        .tut-card-body h2 { margin: 0 0 .15rem; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+        .tut-card-body p { margin: 0 0 .35rem; font-size: .86rem; color: #64748b; }
+        .tut-card-meta { display: flex; align-items: center; gap: .45rem; font-size: 11px; font-weight: 700; color: #94a3b8; }
+        .tut-card-done { color: #059669; }
+        .tut-card-go { border: 0; background: transparent; color: #0f766e; font: 800 .85rem inherit; cursor: pointer; white-space: nowrap; }
+        .accent-indigo .tut-card-go { color: #4f46e5; }
+        .tut-foot { margin-top: .5rem; font-size: .85rem; color: #94a3b8; }
+        .tut-foot a { color: #0f766e; font-weight: 700; }
+
+        /* ---- step reader ---- */
+        .tut-step { display: none; grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr); gap: 1.8rem;
+                    background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 1.8rem;
+                    box-shadow: 0 14px 44px rgba(15,23,42,.08); }
+        .tut-step.is-current { display: grid; }
+        .tut-step.is-plate { grid-template-columns: minmax(0, 1fr); padding: 0; overflow: hidden; border: 0; background: none; }
+        .tut-step.is-plate img { display: block; width: 100%; height: auto; }
+        .tut-step.turn { animation: tut-turn .34s cubic-bezier(.2,.7,.3,1); }
+
+        @@keyframes tut-turn { from { opacity: .2; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+        .tut-visual { display: flex; align-items: flex-start; justify-content: center; background: #f8fafc;
+                      border: 1px solid #e8edf3; border-radius: 14px; padding: .85rem; }
+        .tut-visual img { width: 100%; height: auto; display: block; border-radius: 9px; }
+
+        .tut-text { min-width: 0; color: #334155; }
+        .tut-crumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem;
+                     font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #0f766e; }
+        .accent-indigo .tut-crumb { color: #4f46e5; }
+        .tut-crumb span { color: #cbd5e1; letter-spacing: .06em; }
+        .tut-text h2 { margin: .4rem 0 1rem; font-size: 1.55rem; font-weight: 900; letter-spacing: -.015em; color: #0f172a; line-height: 1.15; }
+
+        .tut-do, .tut-check { border-radius: 13px; padding: .85rem 1rem; margin-bottom: .7rem; }
+        .tut-do { background: #f0fdfa; border: 1px solid #99f6e4; }
+        .accent-indigo .tut-do { background: #eef2ff; border-color: #c7d2fe; }
+        .tut-check { background: #fffbeb; border: 1px solid #fde68a; }
+        .tut-do b, .tut-check b { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .11em; margin-bottom: .25rem; color: #0f766e; }
+        .accent-indigo .tut-do b { color: #4f46e5; }
+        .tut-check b { color: #b45309; }
+        .tut-do p, .tut-check p { margin: 0; font-size: .9rem; line-height: 1.6; }
+
+        .tut-why { margin-top: .4rem; font-size: .85rem; }
+        .tut-why summary { cursor: pointer; font-weight: 700; color: #64748b; }
+        .tut-why summary:hover { color: #0f766e; }
+        .tut-why p { margin: .5rem 0 0; color: #64748b; line-height: 1.6; }
+
+        .tut-text code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em;
+                         background: #f1f5f9; padding: .08rem .3rem; border-radius: 4px; }
+
+        .tut-tick { display: inline-flex; align-items: center; gap: .55rem; margin-top: 1.1rem;
+                    border: 1px solid #cbd5e1; background: #fff; border-radius: 12px; padding: .5rem .9rem;
+                    font: 700 .8rem inherit; color: #475569; cursor: pointer; }
+        .tut-tick:hover { border-color: #0f766e; color: #0f766e; }
+        .tut-tick-box { width: 16px; height: 16px; border: 2px solid #cbd5e1; border-radius: 5px; }
+        .tut-tick.is-done { border-color: #059669; color: #059669; background: #ecfdf5; }
+        .tut-tick.is-done .tut-tick-box { border-color: #059669; background: #059669;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.5l3 3 6-7' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>"); }
+
+        .tut-nav { display: flex; align-items: center; justify-content: center; gap: 1.2rem; margin-top: 1.1rem; }
+        .tut-count { min-width: 92px; text-align: center; font-size: .82rem; font-weight: 700; color: #94a3b8; }
+
+        @@media (max-width: 900px) {
+            .tut-step { grid-template-columns: minmax(0, 1fr); padding: 1.2rem; }
+            .tut-card { grid-template-columns: 46px minmax(0, 1fr); }
+            .tut-card-go { grid-column: 2; justify-self: start; padding: 0; }
+        }
+
+        /* Printing gives you every step, not the one you stopped on. */
+        @@media print {
+            .no-print, aside, nav, header, footer, .tut-menu, .tut-tick, .tut-why summary { display: none !important; }
+            .tut-reader { display: block !important; }
+            .tut-step { display: grid !important; box-shadow: none; border: 0; page-break-after: always; padding: 0; gap: 1rem; }
+            .tut-step:last-child { page-break-after: auto; }
+            .tut-why[open] p, .tut-why p { display: block !important; }
+        }
+
+        @@media (prefers-reduced-motion: reduce) { .tut-step.turn { animation: none; } }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var menu = document.getElementById('tutMenu');
+            var reader = document.getElementById('tutReader');
+            var nav = document.getElementById('tutNav');
+            if (!menu || !reader || !nav) return;
+
+            var steps = Array.prototype.slice.call(reader.querySelectorAll('[data-tut-step]'));
+            if (!steps.length) return;
+
+            var bar = document.querySelector('[data-tut-bar]');
+            var count = document.querySelector('[data-tut-count]');
+            var prev = document.querySelector('[data-tut-prev]');
+            var next = document.querySelector('[data-tut-next]');
+            var at = 0;
+            var done = load();
+
+            function load() {
+                try { return JSON.parse(localStorage.getItem('mis-tut-done') || '[]') || []; }
+                catch (e) { return []; }
+            }
+            function save() {
+                try { localStorage.setItem('mis-tut-done', JSON.stringify(done)); } catch (e) { }
+            }
+
+            function paintProgress() {
+                // Counts ticked steps rather than how far you scrolled, because
+                // "how much have I actually done" is the useful question.
+                var total = steps.length - 1;              // the closing plate is not a step
+                var pct = total ? (done.length / total * 100) : 0;
+                if (bar) bar.style.width = Math.min(100, pct) + '%';
+
+                document.querySelectorAll('[data-lesson-done]').forEach(function (el) {
+                    var lesson = el.getAttribute('data-lesson-done');
+                    var mine = steps.filter(function (s) { return s.getAttribute('data-tut-of') === lesson; });
+                    var ticked = mine.filter(function (s) {
+                        return done.indexOf(parseInt(s.getAttribute('data-tut-step'), 10)) >= 0;
+                    });
+                    el.textContent = (mine.length && ticked.length === mine.length) ? '· done' : '';
+                });
+            }
+
+            function paintTick(i) {
+                var btn = reader.querySelector('[data-tut-tick="' + i + '"]');
+                if (!btn) return;
+                var on = done.indexOf(i) >= 0;
+                btn.classList.toggle('is-done', on);
+                var label = btn.querySelector('[data-tut-tick-label]');
+                if (label) label.textContent = on ? 'Done' : 'Mark this step done';
+            }
+
+            function show(i, animate) {
+                at = Math.max(0, Math.min(steps.length - 1, i));
+
+                steps.forEach(function (s, k) {
+                    s.classList.toggle('is-current', k === at);
+                    s.classList.remove('turn');
+                });
+
+                if (animate) { var s = steps[at]; void s.offsetWidth; s.classList.add('turn'); }
+
+                if (count) count.textContent = (at + 1) + ' / ' + steps.length;
+                if (prev) prev.disabled = at === 0;
+                if (next) next.disabled = at === steps.length - 1;
+
+                paintTick(at);
+                try { localStorage.setItem('mis-tut-at', String(at)); } catch (e) { }
+            }
+
+            function openReader(i) {
+                menu.hidden = true;
+                reader.hidden = false;
+                nav.hidden = false;
+                show(i, true);
+                reader.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+
+            function openMenu() {
+                reader.hidden = true;
+                nav.hidden = true;
+                menu.hidden = false;
+                paintProgress();
+                menu.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+
+            document.querySelectorAll('[data-tut-start]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var lesson = b.getAttribute('data-tut-start');
+                    var first = steps.filter(function (s) { return s.getAttribute('data-tut-of') === lesson; })[0];
+                    openReader(first ? parseInt(first.getAttribute('data-tut-step'), 10) : 0);
+                });
+            });
+
+            // The whole card is a target, not just the Start link - a 46px
+            // button beside a full-width card is a needlessly small thing to hit.
+            document.querySelectorAll('[data-tut-lesson]').forEach(function (card) {
+                card.addEventListener('click', function (e) {
+                    if (e.target.closest('[data-tut-start]')) return;
+                    var go = card.querySelector('[data-tut-start]');
+                    if (go) go.click();
+                });
+            });
+
+            document.querySelectorAll('[data-tut-home]').forEach(function (b) {
+                b.addEventListener('click', openMenu);
+            });
+
+            if (prev) prev.addEventListener('click', function () { show(at - 1, true); });
+            if (next) next.addEventListener('click', function () { show(at + 1, true); });
+
+            reader.addEventListener('click', function (e) {
+                var tick = e.target.closest('[data-tut-tick]');
+                if (!tick) return;
+
+                var i = parseInt(tick.getAttribute('data-tut-tick'), 10);
+                var k = done.indexOf(i);
+                if (k >= 0) { done.splice(k, 1); } else { done.push(i); }
+
+                save();
+                paintTick(i);
+                paintProgress();
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (reader.hidden) return;
+                if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+                if (e.key === 'ArrowRight') { show(at + 1, true); }
+                if (e.key === 'ArrowLeft') { show(at - 1, true); }
+                if (e.key === 'Escape') { openMenu(); }
+            });
+
+            var x0 = null;
+            reader.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+            reader.addEventListener('touchend', function (e) {
+                if (x0 === null) return;
+                var dx = e.changedTouches[0].clientX - x0;
+                if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1), true);
+                x0 = null;
+            }, { passive: true });
+
+            paintProgress();
+        })();
+    </script>
+}

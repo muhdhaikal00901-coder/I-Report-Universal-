@@ -1,0 +1,28 @@
+@page
+@model MIS.KPI.Pages.Dashboard.ManagementCommitteeModel
+@{
+    ViewData["Title"] = "Management Committee";
+}
+@*
+    Management Committee dashboard - overview across all KPIs.
+*@
+
+<div class="mb-6">
+    <div class="text-xs font-bold uppercase tracking-widest text-@(Model.Data.AccentColor)-700">Imported Excel data</div>
+    <h1 class="mt-1 text-3xl font-black">@ViewData["Title"]</h1>
+    <p class="mt-1 text-slate-500">KPI master, scoring rules, policy and management data from the imported Excel workbook.</p>
+    <p class="mt-1 text-xs text-slate-400">Fiscal year context: @Model.Data.FiscalYear</p>
+</div>
+<div class="mb-4 flex flex-wrap justify-end gap-2">
+    @* link *@
+    <a asp-page="/DashboardWidget/Builder" asp-route-pageKey="ManagementCommittee"
+        class="presentation-edit rounded-xl bg-@(Model.Data.AccentColor)-700 px-4 py-2 text-sm font-bold text-white hover:bg-@(Model.Data.AccentColor)-800">+ Add visual</a>
+    @* link *@
+    <a asp-page="/DataTable/Index"
+        class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">Open Data Explorer</a>
+</div>
+
+@{ ViewData["SelfServicePageKey"] = "ManagementCommittee"; }
+<partial name="_WorkbookCategoryChart" model="Model.Data" />
+<partial name="_SelfServiceAnalytics" model="Model.Data.CustomWidgets" />
+<partial name="_WorkbookDataSections" model="Model.Data" />

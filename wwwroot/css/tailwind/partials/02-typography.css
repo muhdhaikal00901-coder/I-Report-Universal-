@@ -1,0 +1,124 @@
+/* ============================================================
+           Typography system - Inter throughout, per spec:
+             Page title    700 / 28-32px   Section title  600 / 20-24px
+             Card title    600 / 14-16px   Body text      400 / 14-16px
+             Labels        500 / 12-14px   KPI numbers    700 / 28-40px
+             Table text    400-500 / 13-14px
+             Navigation    500-600 / 14px  Button text    500-600 / 13-14px
+           Uses !important deliberately: this is a theme layer meant to win
+           over whatever Tailwind utility classes (text-3xl, font-black, etc.)
+           already sit on individual elements throughout ~40 Razor pages -
+           safer and far lower-risk than hand-editing every page's classes.
+           ============================================================ */
+:root {
+    --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    font-family: var(--font-ui);
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+p, .body-text {
+    font-weight: 400 !important;
+    font-size: 14px !important;
+}
+
+/* Page title: h1 everywhere, and the text-3xl/font-black combo used
+           for page headers on the 5 category pages (Safety, Cybersecurity,
+           etc.) - also happens to match "KPI numbers" range, so one rule
+           satisfies both without them fighting. */
+h1, .text-3xl.font-black, .text-2xl.font-black {
+    font-family: var(--font-ui) !important;
+    font-weight: 700 !important;
+    font-size: 30px !important;
+    line-height: 1.25 !important;
+}
+
+/* Section title: h2 everywhere, and the text-xl/font-black combo
+           used for chart/section headings in the shared partials. */
+h2, .text-xl.font-black {
+    font-family: var(--font-ui) !important;
+    font-weight: 600 !important;
+    font-size: 22px !important;
+    line-height: 1.3 !important;
+}
+
+/* Card title: h3 (rpt-panel-head h3, chart-frame captions, etc.) */
+h3 {
+    font-family: var(--font-ui) !important;
+    font-weight: 600 !important;
+    font-size: 15px !important;
+    line-height: 1.35 !important;
+}
+
+/* Labels: form labels, and the small uppercase "eyebrow" tags used
+           throughout (section kickers, metric-card labels, KPI badges). */
+label, .rpt-meta-item .k,
+.text-xs.font-bold.uppercase, .text-xs.uppercase {
+    font-family: var(--font-ui) !important;
+    font-weight: 500 !important;
+    font-size: 13px !important;
+}
+
+/* KPI numbers: the big headline stat, the secondary stat row, and
+           any element opted in via .kpi-number. Font-variant-numeric
+           (tabular figures) is left alone on purpose - Inter supports it too,
+           and it's what keeps multi-digit numbers from jittering in width. */
+.rpt-hero-value .num {
+    font-family: var(--font-ui) !important;
+    font-weight: 700 !important;
+    font-size: 40px !important;
+}
+
+.rpt-hero-row .num {
+    font-family: var(--font-ui) !important;
+    font-weight: 700 !important;
+    font-size: 28px !important;
+}
+
+.kpi-number {
+    font-family: var(--font-ui) !important;
+    font-weight: 700 !important;
+    font-size: 32px !important;
+}
+
+/* Table text: every table, including the custom .rpt-table grid */
+table, .rpt-table, th, td {
+    font-family: var(--font-ui) !important;
+    font-size: 13.5px !important;
+}
+
+th {
+    font-weight: 500 !important;
+}
+
+td {
+    font-weight: 400 !important;
+}
+
+/* Navigation: sidebar links */
+.sidebar-link {
+    font-family: var(--font-ui) !important;
+    font-weight: 500 !important;
+    font-size: 14px !important;
+}
+
+    .sidebar-link.sidebar-link-active {
+        font-weight: 600 !important;
+    }
+
+/* Button text (select included, so the new font-picker dropdown matches) */
+button, .btn, input[type="submit"], input[type="button"], select {
+    font-family: var(--font-ui) !important;
+    font-weight: 600 !important;
+    font-size: 13.5px !important;
+}
+
+/* Preserve monospace where it's intentionally used for code/sheet
+           references - Inter shouldn't swallow every fixed-width use. */
+code, pre {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace !important;
+}

@@ -1,0 +1,30 @@
+@page
+@model MIS.KPI.Pages.Log.DataTablesModel
+@{
+    ViewData["Title"] = "Data Tables";
+}
+@*
+    Data Tables log - imported datasets currently in the database.
+*@
+<div class="mb-6">
+    <h1 class="text-3xl font-black">Data Tables</h1>
+    <p class="mt-1 text-slate-500">Administrative catalog of all datasets currently available to the application.</p>
+</div>
+<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    @foreach (var table in Model.Data)
+    {
+        @* link *@
+        <a asp-page="/DataTable/Index" asp-route-table="@table.Key" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-400">
+            <div class="font-black">@table.Label</div>
+            <div class="mt-2 text-sm text-slate-500">
+                @table.RowCount rows
+            </div>
+            <div class="mt-1 text-xs text-slate-400">@table.Source</div>
+        </a>
+    }
+</div>
+
+@if (ViewBag.Pagination is PaginationViewModel pagination)
+{
+    <partial name="_Pagination" model="pagination" />
+}

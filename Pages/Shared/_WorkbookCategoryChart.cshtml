@@ -1,0 +1,114 @@
+@model WorkbookDataPageViewModel
+@using System.Text.Json
+
+@{
+    var accent = string.IsNullOrWhiteSpace(Model.AccentColor) ? "teal" : Model.AccentColor;
+}
+@*
+    Partial: renders the page's charts from Model.Charts via Chart.js.
+*@
+
+@if (Model.Charts.Count > 0)
+{
+    <div class="dash-widget-grid mt-6 grid gap-5 lg:grid-cols-2">
+        @for (var i = 0; i < Model.Charts.Count; i++)
+        {
+            var chart = Model.Charts[i];
+            if (chart.Labels.Count == 0)
+            {
+                continue;
+            }
+            var chartId = "categoryChart_" + Model.PageKey + "_" + i;
+            var widgetId = "chart-" + Model.PageKey + "-" + i;
+
+            <section id="panel-@widgetId" class="dash-widget flex flex-col overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200" data-widget-id="@widgetId" style="height:380px;">
+                <div class="mb-4 flex shrink-0 items-start gap-3">
+                    <div class="min-w-0 flex-1">
+                    @if (i == 0)
+                    {
+                        <div class="text-xs font-bold uppercase tracking-widest text-@(accent)-700">@Model.PageKey dashboard insight</div>
+                    }
+                    <h2 class="mt-1 text-xl font-black">@chart.Title</h2>
+                    @if (!string.IsNullOrWhiteSpace(chart.Description))
+                    {
+                        <p class="mt-1 text-sm text-slate-500">@chart.Description</p>
+                    }
+                    </div>
+                    @* Expand uses layout.js, the same handler the table and
+                       Model View buttons have always used - one visual at a
+                       time, by id. *@
+                    <button type="button" data-expand-widget="@("panel-" + widgetId)" aria-label="Expand" title="Expand" class="kd-panel-expand ml-auto shrink-0">&#9660;</button>
+                </div>
+
+                <div class="js-chart-frame relative w-full min-h-[160px] min-w-0 flex-1 overflow-hidden rounded-xl bg-slate-50 p-2">
+                    <canvas id="@chartId" class="block !h-full !w-full"></canvas>
+                </div>
+
+                <script>
+                    (() => {
+                        const canvas = document.getElementById('@chartId');
+                        if (!canvas || typeof Chart === 'undefined') {
+                            return;
+                        }
+
+                        const labels = @Html.Raw(JsonSerializer.Serialize(chart.Labels));
+                        const seriesData = @Html.Raw(JsonSerializer.Serialize(chart.Series));
+                        const palette = ['#0f766e', '#7c3aed', '#e11d48', '#059669', '#d97706', '#2563eb'];
+
+                        const datasets = Object.keys(seriesData).map((name, i) => {
+                            // A series named "Target ..." on a line chart reads as a
+                            // reference line, not a second trend - dash it and drop
+                            // the points so it stays visually behind whatever it's
+                            // being measured against.
+                            const isTargetLine = '@(chart.ChartType)' === 'line' && /target/i.test(name);
+                            return {
+                                label: name,
+                                data: seriesData[name],
+                                backgroundColor: '@(chart.ChartType)' === 'doughnut'
+                                    ? labels.map((_, idx) => palette[idx % palette.length])
+                                    : (isTargetLine ? '#94a3b8' : palette[i % palette.length]),
+                                borderColor: isTargetLine ? '#94a3b8' : palette[i % palette.length],
+                                borderWidth: '@(chart.ChartType)' === 'doughnut' ? 1 : 2,
+                                borderDash: isTargetLine ? [6, 4] : undefined,
+                                pointRadius: isTargetLine ? 0 : undefined,
+                                fill: false,
+                                tension: 0.3
+                            };
+                        });
+
+                        const chartInstance = new Chart(canvas, {
+                            type: '@(chart.ChartType)',
+                            data: { labels, datasets },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                resizeDelay: 100,
+                                animation: { duration: 300 },
+                                plugins: { legend: { position: 'bottom' } },
+                                scales: '@(chart.ChartType)' === 'doughnut' ? {} : {
+                                    x: {
+                                        ticks: { autoSkip: true, maxTicksLimit: 12, maxRotation: 45, minRotation: 0 }
+                                    }
+                                }
+                            }
+                        });
+
+                        // The outer .dash-widget is natively resizable (see
+                        // dashboard-widgets.js); Chart.js's own ResizeObserver
+                        // handles redraw when the canvas's parent frame changes
+                        // size, but only if something tells the layout engine
+                        // the frame actually changed - a plain ResizeObserver
+                        // on the widget itself, nudging chart.resize(), covers
+                        // browsers where that doesn't happen automatically.
+                        if (typeof ResizeObserver !== 'undefined') {
+                            const widget = canvas.closest('.dash-widget');
+                            if (widget) {
+                                new ResizeObserver(() => chartInstance.resize()).observe(widget);
+                            }
+                        }
+                    })();
+                </script>
+            </section>
+        }
+    </div>
+}

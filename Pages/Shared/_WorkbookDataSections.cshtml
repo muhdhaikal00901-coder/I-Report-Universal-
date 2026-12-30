@@ -1,0 +1,106 @@
+@using System.Text.RegularExpressions
+@model WorkbookDataPageViewModel
+
+@*
+    Partial: metric cards + raw imported data tables for a page.
+*@
+<div class="dash-widget-grid mt-6 grid gap-4 md:grid-cols-3">
+    @{ var metricIndex = 0; }
+    @foreach (var metric in Model.Metrics)
+    {
+        metricIndex++;
+        @* These are white cards rather than the solid .kd-stat tiles, so the
+           status shows as a coloured left edge plus the written verdict -
+           same three states, same source (CardStatusEvaluator), different
+           surface. *@
+        var status = metric.Tone;
+        var edge = status switch
+        {
+            CardStatus.Good => "border-l-4 border-l-emerald-600",
+            CardStatus.Watch => "border-l-4 border-l-amber-500",
+            _ => "border-l-4 border-l-rose-600"
+        };
+        var pill = status switch
+        {
+            CardStatus.Good => "bg-emerald-50 text-emerald-700",
+            CardStatus.Watch => "bg-amber-50 text-amber-700",
+            _ => "bg-rose-50 text-rose-700"
+        };
+        <div class="dash-widget rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 @edge"
+             data-widget-id="metric-@(Model.PageKey)-@metricIndex"
+             data-card-status="@status.Key()">
+            <div class="flex items-start justify-between gap-3">
+                <div class="text-xs font-bold uppercase tracking-widest text-slate-500">@metric.Label</div>
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide @pill">@status.Text()</span>
+            </div>
+            <div class="mt-2 text-3xl font-black">@metric.Value</div>
+            <div class="mt-1 text-sm text-slate-500">@metric.Detail</div>
+        </div>
+    }
+</div>
+
+@if (Model.Datasets.Count == 0)
+{
+    <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+        <strong>No imported workbook dataset is available for this page yet.</strong>
+        Go to <a asp-page="/Import/Index" class="font-bold underline">Import Data</a>
+        and import the Excel workbook, then return to this page.
+    </div>
+}
+else
+{
+    <div class="dash-widget-grid mt-6 space-y-6">
+        @foreach (var dataset in Model.Datasets)
+        {
+            var tableId = "dataset_" + Regex.Replace(dataset.Key, "[^A-Za-z0-9_]", "_");
+            <section class="dash-widget flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200" data-widget-id="@tableId" style="height:420px;">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b p-5 shrink-0">
+                    <div>
+                        <h2 class="text-xl font-black">@dataset.Label</h2>
+                        <p class="mt-1 text-sm text-slate-500">
+                            @dataset.RowCount.ToString("N0") rows · @dataset.Headers.Count columns · @dataset.Source
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        @* link *@
+                        <a asp-page="/DataTable/Index" asp-route-table="@dataset.Key"
+                            class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">
+                            View all rows
+                        </a>
+                        @* button *@
+                        <button type="button" data-expand-target="@tableId" aria-label="Expand"
+                            class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+                            &#9660;
+                        </button>
+                    </div>
+                </div>
+
+                <div id="@tableId" class="min-h-0 flex-1 overflow-auto">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="sticky top-0 z-10 bg-slate-50 text-xs uppercase text-slate-500">
+                            <tr>
+                                @foreach (var header in dataset.Headers)
+                                {
+                                    <th class="whitespace-nowrap px-4 py-3">@header</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in dataset.Rows)
+                            {
+                                <tr class="border-t border-slate-100">
+                                    @foreach (var header in dataset.Headers)
+                                    {
+                                        var value = row.TryGetValue(header, out var cell) ? cell : "";
+                                        <td class="max-w-[360px] whitespace-nowrap px-4 py-3"
+                                            title="@value">@value</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    </div>
+}

@@ -1,0 +1,227 @@
+/* ============================================================
+   element-controls.js - the standard move/resize affordances.
+
+   One appearance for every draggable element on every page. The three
+   implementations this replaces each looked different: model-view.js drew
+   its own 3.5x3.5 corner square, dashboard-widgets.js relied on the browser's
+   native CSS resize corner, and nothing else had any affordance at all.
+
+   Everything here is scoped to body.layout-edit-mode, so the pages stay
+   completely inert until "Edit" is switched on.
+   ============================================================ */
+
+body.layout-edit-mode .pb-TILE,
+body.layout-edit-mode .kd-stat,
+body.layout-edit-mode .kd-panel,
+body.layout-edit-mode .dash-widget,
+body.layout-edit-mode [data-mv-table],
+body.layout-edit-mode [data-elem] {
+    outline: 1px dashed rgba(13, 148, 136, .5);
+    outline-offset: 2px;
+    cursor: grab;
+    /* Pointer drags have to win over the browser's own scroll gesture, or a
+       drag on a touch screen or a precision trackpad scrolls the page
+       instead of picking the card up. */
+    touch-action: none;
+}
+
+    body.layout-edit-mode .pb-TILE:focus-visible,
+    body.layout-edit-mode .kd-stat:focus-visible,
+    body.layout-edit-mode .kd-panel:focus-visible,
+    body.layout-edit-mode .dash-widget:focus-visible,
+    body.layout-edit-mode [data-mv-table]:focus-visible,
+    body.layout-edit-mode [data-elem]:focus-visible {
+        outline: 2px solid theme('colors.teal.700');
+        outline-offset: 3px;
+    }
+
+/* The resize grip. Positioned relative to the element, so every target
+   needs a positioning context - all of the cards already have one, and
+   [data-elem] opt-ins get it here. */
+.elem-resize {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    z-index: 5;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    border-bottom-right-radius: 3px;
+    opacity: .55;
+}
+
+    .elem-resize:hover {
+        opacity: 1;
+    }
+
+/* The move grip. Dragging works from anywhere on the card, but a card that
+   is mostly table rows is mostly selectable text, and a drag that starts on
+   text reads as "dragging doesn't work" - this is a small, empty target that
+   never has that problem. Every card gets one, not just the ones that
+   happen to sit in a .dash-widget-grid. */
+.elem-move {
+    position: absolute;
+    top: 4px;
+    right: 22px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 20px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1;
+    color: theme('colors.slate.500');
+    background: rgba(148, 163, 184, .16);
+    cursor: grab;
+    user-select: none;
+}
+
+    .elem-move:hover {
+        color: theme('colors.teal.700');
+        background: rgba(13, 148, 136, .18);
+    }
+
+/* The grip is absolutely positioned, so every target needs its own
+   positioning context. Panels and widgets were missing from this list, which
+   meant their grip was placed against some ancestor further up the page -
+   usually nowhere near the panel. A grip you cannot find is a panel you
+   cannot resize, which is why charts and tables appeared to be excluded. */
+body.layout-edit-mode .pb-TILE,
+body.layout-edit-mode .kd-stat,
+body.layout-edit-mode .kd-panel,
+body.layout-edit-mode .dash-widget,
+body.layout-edit-mode [data-elem] {
+    position: relative;
+}
+
+/* A panel is head + body. Without this the body has no room to grow, so a
+   new height just adds blank space under a chart that stayed its old size -
+   .kd-panel also sets overflow:hidden, which clipped rather than scrolled.
+   Applied only once a panel has actually been resized, so untouched panels
+   keep their original flow. */
+.kd-panel[data-elem-adjusted="1"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+    .kd-panel[data-elem-adjusted="1"] > .kd-panel-head {
+        flex: 0 0 auto;
+    }
+
+    .kd-panel[data-elem-adjusted="1"] > .pb-chart {
+        flex: 1 1 auto;
+        min-height: 0; /* without this a flex child refuses to shrink */
+    }
+
+    /* Tables scroll inside the panel rather than stretching it back open. */
+    .kd-panel[data-elem-adjusted="1"] > :not(.kd-panel-head):not(.pb-chart) {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    /* A canvas will not shrink below its attribute height on its own. */
+    .kd-panel[data-elem-adjusted="1"] .pb-chart > canvas {
+        max-height: 100%;
+    }
+
+/* ============================================================
+   Dragging a card to a new place.
+
+   A move is a reorder of the real layout, not a free pixel offset: the card
+   lifts out, a slot shows where it will land, and the cards it passes slide
+   over to close the gap behind it. Nothing can be dropped on top of
+   anything, and nothing can be parked over an empty cell.
+   ============================================================ */
+
+/* While dragging, kill text selection across the whole page - otherwise a
+   drag that starts on a card selects every label it passes over. */
+body.elem-dragging {
+    user-select: none;
+    cursor: grabbing;
+}
+
+    body.elem-dragging * {
+        cursor: grabbing !important;
+    }
+
+/* The card being dragged. Lifted off the page and following the cursor;
+   pointer-events are off in JS so the cards underneath can still be
+   detected. */
+.elem-floating {
+    box-shadow: 0 18px 44px rgba(15, 23, 42, .28);
+    opacity: .92;
+    transform: scale(1.01);
+    cursor: grabbing;
+    /* Above the sticky topbar and the edit-mode banner, below modals. */
+    z-index: 9998;
+}
+
+/* Where the card will land. Takes the dragged card's height so the rest of
+   the page does not jump as the slot moves from row to row. */
+.elem-drop-slot {
+    border: 2px dashed rgba(13, 148, 136, .75);
+    border-radius: 14px;
+    background: rgba(13, 148, 136, .07);
+    min-width: 0;
+    box-sizing: border-box;
+    transition: height .14s ease;
+}
+
+/* Hold Shift over a card to trade places with it outright instead of
+   inserting in front of it. */
+.elem-swap-target {
+    outline: 3px solid theme('colors.teal.700') !important;
+    outline-offset: 2px;
+    background-image: linear-gradient(rgba(13, 148, 136, .1), rgba(13, 148, 136, .1));
+}
+
+/* An element the user has adjusted, so it is obvious in edit mode which
+   cards carry a saved change and which are still at their defaults. */
+body.layout-edit-mode [data-elem-adjusted="1"] {
+    outline-style: solid;
+    outline-color: rgba(13, 148, 136, .85);
+}
+
+/* Fallback toast, used only when report-editor.js is not on the page to
+   provide its own. */
+.elem-note {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 60;
+    transform: translate(-50%, 12px);
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: theme('colors.slate.900');
+    color: theme('colors.white');
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+}
+
+    .elem-note.is-on {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
+@media (prefers-reduced-motion: reduce) {
+    .elem-note {
+        transition: none;
+    }
+
+    .elem-drop-slot {
+        transition: none;
+    }
+
+    .elem-floating {
+        transform: none;
+    }
+}

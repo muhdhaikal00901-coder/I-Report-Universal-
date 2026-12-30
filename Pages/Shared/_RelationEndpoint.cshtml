@@ -1,0 +1,59 @@
+   @model (MIS.KPI.Models.Relations.RelationEndpointInputModel Endpoint, int Index, List<MIS.KPI.Models.Relations.DatabaseConnectionEntity> Connections)
+
+@*
+    Partial: one endpoint row (database/table/key) in the relation builder.
+*@
+<div data-endpoint data-index="@Model.Index" class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+    <div class="flex items-center justify-between gap-3">
+        <div>
+            <div class="text-xs font-black uppercase tracking-wide text-teal-700">
+                Endpoint <span data-endpoint-number>@(Model.Index + 1)</span>
+            </div>
+            <div class="mt-1 text-sm font-black text-slate-900">
+                Source database table
+            </div>
+        </div>
+        @* button: Remove *@
+        <button type="button" data-remove-endpoint class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">Remove</button>
+    </div>
+    <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div>
+            <label class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">Database</label>
+            @* dropdown *@
+            <select name="Relation.Endpoints[@Model.Index].DatabaseConnectionId" data-connection class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                <option value="">Select database...</option>
+                @foreach (var connection in Model.Connections)
+                {
+                    <option value="@connection.Id">@connection.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">Alias</label>
+            <input name="Relation.Endpoints[@Model.Index].Alias" value="@Model.Endpoint.Alias" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" placeholder="HR" />
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">Table</label>
+            @* dropdown *@
+            <select data-table class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                <option value="">
+                    Select database first...
+                </option>
+            </select>
+            <input type="hidden" name="Relation.Endpoints[@Model.Index].SchemaName" data-schema value="dbo" />
+            <input type="hidden" name="Relation.Endpoints[@Model.Index].TableName" data-table-name />
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-black uppercase tracking-wide text-slate-500">Relation key</label>
+            @* dropdown *@
+            <select name="Relation.Endpoints[@Model.Index].KeyColumn" data-key class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                <option value="">
+                    Select table first...
+                </option>
+            </select>
+        </div>
+    </div>
+    <div class="mt-3 rounded-xl bg-white px-3 py-2 text-xs text-slate-500">
+        Select the column that identifies the same record across this endpoint and the base endpoint. The generated global table prefixes columns with the endpoint alias, for example <span class="font-mono">HR__EmployeeId</span>.
+    </div>
+</div>

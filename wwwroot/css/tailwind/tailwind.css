@@ -1,0 +1,43 @@
+/* ==========================================================================
+   MIS KPI - Tailwind entry stylesheet
+
+   SOURCE, not output. Build it from .config/ with  npm run css:build
+   (or css:watch while working); the result is wwwroot/css/site.css, which is what
+   _Layout.cshtml links. Never edit wwwroot/css/site.css by hand - it is
+   overwritten on every build.
+
+   WHERE A STYLE GOES
+     one-off spacing / layout on one page  -> Tailwind classes in the markup
+     a class reused on more than one page  -> the matching partial below
+     a colour                              -> theme('colors.<name>.<shade>')
+                                              so it stays on the palette
+
+   ORDER MATTERS. Tailwind base, then our partials in number order, then
+   Tailwind utilities last - so a utility class in the markup always wins
+   over a partial, the same as it did with the CDN. Add a rule inside the
+   partial it belongs to; add a partial only for a genuinely new area, and
+   give it the next number.
+   ========================================================================== */
+
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+
+@import "./partials/00-foundation.css";
+@import "./partials/01-sidebar-responsive.css";
+@import "./partials/02-typography.css";
+@import "./partials/03-report-analytics.css";
+@import "./partials/04-model-view.css";
+@import "./partials/05-kd-dashboard.css";
+@import "./partials/06-pb-report.css";
+@import "./partials/07-sidebar-fixed.css";
+@import "./partials/08-status-tiles.css";
+@import "./partials/09-report-editor.css";
+@import "./partials/10-responsive-fit.css";
+@import "./partials/11-cross-filter.css";
+@import "./partials/12-expand-button.css";
+@import "./partials/13-presentation.css";
+@import "./partials/14-edit-mode-banner.css";
+@import "./partials/15-log-tables.css";
+@import "./partials/16-element-controls.css";
+
+@import "tailwindcss/utilities";

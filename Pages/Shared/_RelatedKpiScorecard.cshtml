@@ -1,0 +1,94 @@
+@model WorkbookDataPageViewModel
+@{
+    var accent = string.IsNullOrWhiteSpace(Model.AccentColor) ? "teal" : Model.AccentColor;
+}
+@*
+    Partial: the KPI scorecard table shown on dashboard pages.
+*@
+
+@if (Model.RelatedKpis.Count > 0)
+{
+    var totalWeight = Model.RelatedKpis.Sum(x => x.WeightagePct ?? 0);
+    var scoredCount = Model.RelatedKpis.Count(x => x.LatestMark.HasValue);
+
+    <div class="dash-widget-grid mb-6">
+        <section id="panel-kpi-scorecard-@Model.PageKey" class="dash-widget overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200" data-widget-id="kpi-scorecard">
+            <div class="mb-4 flex items-start gap-3">
+                <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold uppercase tracking-widest text-@(accent)-700">KPI scorecard</div>
+                <h2 class="mt-1 text-xl font-black">KPIs tracked on this page</h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    @Model.RelatedKpis.Count of the 12 department KPIs are scored against @Model.PageKey.ToLowerInvariant() data
+                    (@totalWeight.ToString("0%") of the total scorecard weightage) &middot;
+                    @scoredCount of @Model.RelatedKpis.Count currently have a recorded mark.
+                </p>
+                </div>
+                @* Expand uses layout.js, the same handler behind every other
+                   expand button in the product - one visual at a time, by id. *@
+                <button type="button" data-expand-widget="panel-kpi-scorecard-@Model.PageKey" aria-label="Expand" title="Expand" class="kd-panel-expand ml-auto shrink-0">&#9660;</button>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl ring-1 ring-slate-100">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="px-4 py-2 text-left font-bold text-slate-600">KPI</th>
+                            <th class="px-4 py-2 text-left font-bold text-slate-600">Target</th>
+                            <th class="px-4 py-2 text-left font-bold text-slate-600">Actual</th>
+                            <th class="px-4 py-2 text-right font-bold text-slate-600">Weight</th>
+                            <th class="px-4 py-2 text-right font-bold text-slate-600">Mark</th>
+                            <th class="px-4 py-2 text-right font-bold text-slate-600">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach (var kpi in Model.RelatedKpis)
+                        {
+                            <tr>
+                                <td class="px-4 py-2" style="max-width:320px;">
+                                    <div class="font-semibold text-slate-800" title="@kpi.KpiName">@kpi.KpiName</div>
+                                    <div class="mt-0.5 flex items-center gap-1.5">
+                                        @if (kpi.IsLive)
+                                        {
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Live
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Snapshot</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(kpi.Basis))
+                                    {
+                                        <div class="mt-1 text-xs text-slate-400" title="@kpi.Basis" style="max-width:300px;">@kpi.Basis</div>
+                                    }
+                                </td>
+                                <td class="px-4 py-2 text-slate-500" style="max-width:260px;" title="@kpi.Target">@kpi.Target</td>
+                                <td class="px-4 py-2 font-semibold text-slate-800" style="max-width:220px;" title="@kpi.ActualDisplay">
+                                    @(string.IsNullOrWhiteSpace(kpi.ActualDisplay) ? "-" : kpi.ActualDisplay)
+                                </td>
+                                <td class="px-4 py-2 text-right font-semibold text-slate-700">@((kpi.WeightagePct ?? 0).ToString("0%"))</td>
+                                <td class="px-4 py-2 text-right">
+                                    @if (kpi.LatestMark.HasValue)
+                                    {
+                                        @* Same banding as the KPI cards above - an
+                                           exact "== 3" test here used to drop a 3.5
+                                           mark straight to red. *@
+                                        var status = CardStatusEvaluator.FromMark(kpi.LatestMark);
+                                        <span class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white @status.BadgeClass()"
+                                              title="@status.Text()">@kpi.LatestMark.Value.ToString("0")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-xs italic text-slate-400">Not yet scored</span>
+                                    }
+                                </td>
+                                <td class="px-4 py-2 text-right font-semibold text-slate-700">@(kpi.LatestTotalScore?.ToString("0.00") ?? "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+}

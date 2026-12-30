@@ -1,0 +1,53 @@
+@model List<DashboardWidgetDataViewModel>
+@{
+    var pageKey = ViewData["SelfServicePageKey"]?.ToString() ?? "Dashboard";
+}
+@*
+    Partial: the strip of user-built custom widgets on a page.
+
+    Rendered even when the list is empty. The section used to sit behind
+    @if (Model.Count > 0), which also hid the only button for creating a
+    widget - so a page with no visuals offered no way to get its first one.
+*@
+
+<section class="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <div class="text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
+                Self-service analytics
+            </div>
+            <h2 class="mt-1 text-xl font-black">
+                Your charts, tables and graphs
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Create visuals specifically for this page. Shared visuals are visible to other users.
+            </p>
+        </div>
+
+        <a
+            asp-page="/DashboardWidget/Builder"
+            asp-route-pageKey="@pageKey"
+            class="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-teal-800">
+            + Add visual
+        </a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+            <div class="font-black">Nothing built for this page yet</div>
+            <p class="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                Add a card, chart or table and it appears here for everyone who opens this page.
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="dash-widget-grid grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            @foreach (var widget in Model)
+            {
+                <partial name="_DashboardWidget" model="widget" />
+            }
+        </div>
+    }
+</section>

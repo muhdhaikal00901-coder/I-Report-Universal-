@@ -1,0 +1,143 @@
+@page "{handler?}"
+@model MIS.KPI.Pages.KpiData.IndexModel
+@using MIS.KPI.Models.KPI
+@{
+    ViewData["Title"] = "KPI Data";
+    var editRow = ViewBag.EditRow as MisKpiWeightEntity;
+    var month = ViewBag.Month as string ?? "Apr";
+}
+@*
+    KPI Data admin. Edit raw result/evidence per KPI per month;
+    Save posts to OnPostSaveAsync and recomputes the score.
+*@
+
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-3xl font-black">KPI Data</h1>
+        <p class="mt-1 text-slate-500">Admin-editable KPI result, evidence and scoring inputs.</p>
+    </div>
+    @* form *@
+    <form method="get">
+        @* dropdown: month field *@
+        <select name="month" onchange="this.form.submit()" class="rounded-xl border border-slate-300 px-4 py-2">
+            @foreach (var m in new[] { "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar" })
+            {
+                <option selected="@(month == m)" value="@m">@m</option>
+            }
+        </select>
+    </form>
+</div>
+<div class="grid gap-6 lg:grid-cols-[1fr_360px]">
+    <div class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <div class="flex items-center justify-between border-b p-4">
+            <div class="text-sm font-bold text-slate-600">
+                Showing @Model.Data.Count rows on this page.
+            </div>
+            @* button: &#9660; *@
+            <button type="button" data-expand-target="kpiDataTable" aria-label="Expand" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">&#9660;</button>
+        </div>
+        <div id="kpiDataTable" class="overflow-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
+                    <tr>
+                        <th class="p-3">KPI</th>
+                        <th class="p-3">Weight</th>
+                        <th class="p-3">Raw</th>
+                        <th class="p-3">Score</th>
+                        <th class="p-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Data)
+                    {
+                        <tr class="border-t">
+                            <td class="p-3 font-semibold">@row.KpiName</td>
+                            <td class="p-3">
+                                @((row.Weight * 100).ToString("0.#"))%
+                            </td>
+                            <td class="p-3">
+                                @(row.RawResult?.ToString("0.##") ?? "-")
+                            </td>
+                            <td class="p-3">
+                                @(row.Score?.ToString() ?? "-")
+                            </td>
+                            <td class="p-3">
+                                @* link: Edit *@
+                                <a class="presentation-edit font-bold text-teal-700" asp-page="/KpiData/Index" asp-route-edit="@row.Id" asp-route-month="@month">Edit</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (ViewBag.Pagination is PaginationViewModel pagination)
+        {
+            <partial name="_Pagination" model="pagination" />
+        }
+    </div>
+    <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h2 class="presentation-edit text-xl font-black">Edit KPI</h2>
+
+        @if (editRow is null)
+        {
+            <p class="mt-2 text-sm text-slate-500">Select a KPI row to edit.</p>
+        }
+        else
+        {
+            @* form: Save action *@
+            <form asp-page="/KpiData/Index" asp-page-handler="Save" method="post" class="presentation-edit mt-5 space-y-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@editRow.Id" />
+                <input type="hidden" name="month" value="@month" />
+                <div class="font-bold">@editRow.KpiName</div>
+                <div>
+                    <label class="mb-1 block text-sm font-bold">Raw result</label>
+                    <p class="mb-2 text-xs text-slate-500">@MIS.KPI.Pages.KpiData.IndexModel.InputHint(editRow.KpiName)</p>
+                    <input name="rawResult" type="number" step="any" value="@editRow.RawResult" required class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+                </div>
+                <label class="flex gap-2 text-sm">
+                    <input name="hasMajorIncident" type="checkbox" value="true" checked="@editRow.HasMajorIncident" />
+                    Major incident
+                </label>
+                <label class="flex gap-2 text-sm">
+                    <input name="recoveredLate" type="checkbox" value="true" checked="@editRow.RecoveredLate" />
+                    Recovered late
+                </label>
+                <div>
+                    <label class="mb-1 block text-sm font-bold">Evidence</label>
+                    <p class="mb-2 text-xs text-slate-500">Required for a score of 4 or 5.</p>
+                    <textarea name="evidence" rows="5" class="w-full rounded-xl border border-slate-300 px-3 py-2">@editRow.Evidence</textarea>
+                </div>
+                @* button: Save score *@
+                <button class="w-full rounded-xl bg-teal-700 px-4 py-3 font-bold text-white">Save score</button>
+            </form>
+        }
+    </div>
+</div>
+
+@* form: roadmap milestone (KPI 5). It has no workbook sheet, so it is entered here. *@
+<div class="presentation-edit mt-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    <h2 class="text-xl font-black">Roadmap milestone (KPI 5)</h2>
+    <p class="mt-1 text-sm text-slate-500">@Model.MilestonePlan.Name, due @Model.MilestonePlan.DueText. KPI 5 is scored once this is completed.</p>
+    <form asp-page="/KpiData/Index" asp-page-handler="SaveMilestone" method="post" class="mt-4 flex flex-wrap items-end gap-4">
+        <div>
+            <label for="milestoneStatus" class="mb-1 block text-sm font-bold">Status</label>
+            <select id="milestoneStatus" name="status" class="rounded-xl border border-slate-300 px-3 py-2">
+                @foreach (var option in MIS.KPI.Pages.KpiData.IndexModel.MilestoneStatuses)
+                {
+                    <option value="@option" selected="@(Model.Milestone?.Status == option)">@option</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="milestoneDate" class="mb-1 block text-sm font-bold">Completed on</label>
+            <input id="milestoneDate" name="decisionDate" type="date" value="@Model.Milestone?.DecisionDate" class="rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <div>
+            <label for="milestoneApprover" class="mb-1 block text-sm font-bold">Approved by</label>
+            <input id="milestoneApprover" name="approver" value="@Model.Milestone?.Approver" class="rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <button class="rounded-xl bg-teal-700 px-5 py-2 font-bold text-white">Save milestone</button>
+    </form>
+</div>

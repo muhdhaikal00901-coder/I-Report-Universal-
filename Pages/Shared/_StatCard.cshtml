@@ -1,0 +1,85 @@
+@model MIS.KPI.Models.Dashboard.StatCardViewModel
+@*
+    Partial: one stat card that states its own condition.
+
+    Green  - at or above target / achieved / complete
+    Amber  - in progress, pending, or inside the watch band
+    Red    - below target, behind, delayed, breached or critical
+    Slate  - a reference figure with no target to be judged against
+
+    The colour is never the only signal: the same verdict is printed as a
+    word in the corner of the card, so it survives a greyscale printout, a
+    projector with bad colour, and colour-blind readers.
+
+    The data-kpi-* attributes below are null on a metric card, and Razor
+    drops an attribute whose value expression is null - so only the KPI
+    cards that actually need them carry them.
+
+    data-tile-source / -formula / -calc / -rule are the same four the Main
+    dashboard's tiles carry. The details modal (wwwroot/js/site.js, VISUAL
+    DETAILS) and the report editor's "Where this number comes from" panel
+    both read them, so every card explains itself the same way.
+*@
+@* card kpi / card metric: the whole card *@
+<div class="kd-stat @Model.ToneClass"
+     id="@Model.Id"
+     data-card-status="@Model.StatusKey"
+     data-xf-value="@Model.FilterValue"
+     data-kpi-id="@Model.KpiId"
+     data-kpi-basis="@Model.KpiBasis"
+     data-kpi-focus="@Model.KpiFocus"
+     data-kpi-target="@Model.KpiTarget"
+     data-kpi-priority="@Model.KpiPriority"
+     data-kpi-weight="@Model.KpiWeight"
+     data-kpi-live="@Model.KpiLive"
+     data-tile-source="@Model.Source"
+     data-tile-formula="@Model.Formula"
+     data-tile-calc="@Model.Calc"
+     data-tile-rule="@Model.Rule">
+
+    @* card: heading row *@
+    <div class="kd-stat-head">
+        @* card: title *@
+        <div class="kd-stat-label" title="@Model.Label">@Model.Label</div>
+        @* card: status word (On target / Behind ...) *@
+        <span class="kd-stat-flag" title="@Model.StatusText">@Model.StatusText</span>
+    </div>
+
+    @* card: main figure *@
+    <div class="kd-stat-value @(Model.SmallValue ? "kd-stat-value-sm" : "")">
+        @if (string.IsNullOrWhiteSpace(Model.Value))
+        {
+            @* card: no value yet *@
+            <span class="kd-stat-empty">--</span>
+        }
+        else
+        {
+            <text>@Model.Value</text>
+            if (!string.IsNullOrWhiteSpace(Model.Unit))
+            {
+                @* card: unit (e.g. /5) *@
+                <span class="kd-stat-unit">@Model.Unit</span>
+            }
+        }
+    </div>
+
+    @{
+        @* card: footnotes *@
+        var notes = Model.Footnotes.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+    }
+    @for (var i = 0; i < notes.Count; i++)
+    {
+        <div class="kd-stat-foot">
+            @notes[i]
+            @if (Model.IsLive && i == notes.Count - 1)
+            {
+                @* card: LIVE pill (calculated from live data) *@
+                <span class="kd-live">LIVE</span>
+            }
+        </div>
+    }
+    @if (Model.IsLive && notes.Count == 0)
+    {
+        <div class="kd-stat-foot"><span class="kd-live">LIVE</span></div>
+    }
+</div>

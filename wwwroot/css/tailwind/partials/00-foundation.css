@@ -1,0 +1,637 @@
+/* ==========================================================================
+   Foundation - global rules every page relies on: expanded table and
+   chart overlays, the details panel, html/body, sidebar links, the
+   :root design tokens, and presentation mode.
+   ========================================================================== */
+
+/* An expanded table fills the overlay.
+   It used to be `height: auto` with the whole box scrolling, so a short table
+   floated in a mostly empty white rectangle and a long one scrolled its header
+   out of sight - the two failures a full-screen table view exists to avoid.
+   The box is now a column: header, the scrolling table, then the details
+   panel, with only the middle part scrolling. */
+.table-expanded {
+    position: fixed !important;
+    inset: 2rem !important;
+    z-index: 80 !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important; /* the inner wrapper scrolls, not the box */
+    background: white;
+    padding: 1rem;
+    border-radius: 1rem;
+}
+
+    /* Whatever wrapper the page put the table in takes the leftover height.
+       max-height is cleared because several of these carry a fixed one
+       (max-h-[520px] and similar) that would strand the table mid-overlay. */
+    .table-expanded > div,
+    .table-expanded > .overflow-auto,
+    .table-expanded > .overflow-x-auto {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none !important;
+        overflow: auto !important;
+    }
+
+    /* A header, a toolbar or a pagination bar keeps its own height. */
+    .table-expanded > .visual-expand-details,
+    .table-expanded > nav,
+    .table-expanded > header {
+        flex: 0 0 auto;
+    }
+
+    .table-expanded table {
+        width: 100%;
+    }
+
+    /* The header stays put while the body scrolls - the whole reason for
+           looking at a long table full screen. */
+    .table-expanded thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: theme('colors.slate.50');
+    }
+
+    /* The details panel underneath is capped so it can never push the table
+       off the screen it was expanded to fill. */
+    .table-expanded .visual-expand-details {
+        max-height: 30vh;
+        overflow: auto;
+    }
+
+/* --------------------------------------------------------------------------
+   Expanded TABLE view (layout.js - EXPANDED TABLE VIEW)
+
+   Sized to the table, not to the screen. height:fit-content plus
+   margin:auto between top and bottom insets centres a short table in a
+   short modal; max-height stops a tall one at the screen edge, where the
+   pager takes over (it picks the page size that fits, so nothing scrolls).
+   Applies to both kinds of expand: a panel (.visual-expanded) and a bare
+   table wrapper (.table-expanded).
+   -------------------------------------------------------------------------- */
+.visual-expanded.xv-table,
+.table-expanded.xv-table {
+    top: 2rem !important;
+    bottom: 2rem !important;
+    height: fit-content !important;
+    max-height: calc(100vh - 4rem) !important;
+    margin-top: auto !important;
+    margin-bottom: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    background: theme('colors.white');
+}
+
+    /* Header, toolbar, pager: their own height. (Two classes, so this beats
+       the older `.table-expanded > div { flex: 1 1 auto }` above.) */
+    .xv-table > :not(.xv-scroll) {
+        flex: 0 0 auto;
+    }
+
+    /* The part holding the table: as tall as its rows, and allowed to shrink
+       when the screen runs out - never stretched to fill empty space. */
+    .xv-table > .xv-scroll {
+        flex: 0 1 auto;
+        min-height: 0;
+        max-height: none !important;
+        overflow: auto !important;
+    }
+
+    /* Wrappers inside it lose the fixed heights they carry in the page. */
+    .xv-table .xv-unclamp {
+        max-height: none !important;
+    }
+
+/* A table that is itself the modal's direct child: the modal scrolls, and
+   the pager stays pinned to the bottom of it. */
+.xv-self-scroll {
+    overflow: auto !important;
+}
+
+    .xv-self-scroll > .table-pager {
+        position: sticky;
+        bottom: 0;
+        left: 0;
+    }
+
+/* Paging, in the page and in the modal. A class, not style.display - see the
+   TABLE PAGER notes in layout.js for why the two must stay separate. */
+tr.pg-hidden {
+    display: none !important;
+}
+
+.table-pager.pg-bar-off {
+    display: none !important;
+}
+
+.visual-expanded {
+    position: fixed !important;
+    inset: 2rem !important;
+    z-index: 80 !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow: auto !important;
+}
+
+    /* Leaves room for the details panel underneath; the chart used to claim
+       nearly the whole overlay, which would have pushed the panel off screen. */
+    .visual-expanded .js-chart-frame {
+        height: min(60vh, calc(100vh - 16rem)) !important;
+    }
+
+/* The details panel under an expanded visual (layout.js buildDetails).
+   Label left, value right, one line each. Dense on purpose: this sits under a
+   chart someone is already reading, so it has to be scannable in a glance
+   rather than a second page to work through. */
+.visual-expand-details {
+    margin-top: 1.25rem;
+    border-top: 1px solid theme('colors.slate.200');
+    padding-top: .9rem;
+}
+
+    .visual-expand-details h4 {
+        margin: 0 0 .6rem;
+        font-size: .7rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: theme('colors.teal.700');
+    }
+
+    .visual-expand-details .ved-line {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: .1rem;
+        padding: .3rem 0;
+        border-bottom: 1px solid theme('colors.slate.100');
+    }
+
+@media (min-width: 640px) {
+    .visual-expand-details .ved-line {
+        grid-template-columns: 170px 1fr;
+        gap: 1rem;
+        align-items: baseline;
+    }
+}
+
+.visual-expand-details .ved-key {
+    font-size: .72rem;
+    font-weight: 700;
+    color: theme('colors.slate.500');
+}
+
+.visual-expand-details .ved-val {
+    font-size: .8125rem;
+    color: theme('colors.slate.900');
+    overflow-wrap: anywhere;
+}
+
+.visual-expand-details .ved-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .78rem;
+    color: theme('colors.teal.700');
+}
+
+/* One variable per line: role, name, how it is summarised, and - when the
+       column is a formula - what it is calculated from. */
+.visual-expand-details .ved-vars {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+    .visual-expand-details .ved-vars li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .4rem;
+        font-size: .8125rem;
+    }
+
+.visual-expand-details .ved-role {
+    min-width: 72px;
+    border-radius: 999px;
+    background: theme('colors.slate.100');
+    padding: .05rem .45rem;
+    font-size: .65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: theme('colors.slate.600');
+    text-align: center;
+}
+
+.visual-expand-details .ved-name {
+    font-weight: 700;
+    color: theme('colors.slate.900');
+}
+
+.visual-expand-details .ved-how {
+    font-size: .72rem;
+    color: theme('colors.slate.500');
+}
+
+.visual-expand-details .ved-from {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .72rem;
+    color: theme('colors.teal.700');
+}
+
+/* The worked arithmetic keeps its line breaks - that is the whole value of
+       showing it, and wrapping it into a paragraph would make it unreadable. */
+.visual-expand-details .ved-work {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .74rem;
+    line-height: 1.5;
+    color: theme('colors.slate.700');
+}
+
+/* A card's headline figure, while the report editor has the card selected.
+   It is calculated, so it is not a caret target - see lockValue() in
+   report-editor.js. */
+.ed-locked {
+    cursor: default;
+    outline: none;
+}
+
+.ed-typing .ed-locked {
+    border-radius: .25rem;
+    box-shadow: inset 0 0 0 1px rgba(100, 116, 139, .25);
+}
+
+/* A drag that would land on top of another visual. The move is refused, not
+   merely discouraged - this only says why nothing is happening. */
+.elem-blocked {
+    outline: 2px dashed theme('colors.orange.600') !important;
+    outline-offset: 2px;
+}
+
+.visual-expand-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgba(15, 23, 42, .55);
+    backdrop-filter: blur(2px);
+}
+
+.image-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: rgba(15, 23, 42, .85);
+}
+
+    .image-lightbox img {
+        max-width: 95vw;
+        max-height: 90vh;
+        object-fit: contain;
+    }
+
+/* Global text-overlap fix: keep every text line on its own readable line. */
+html {
+    text-rendering: optimizeLegibility;
+}
+
+body {
+    line-height: 1.5;
+}
+
+main, main * {
+    box-sizing: border-box;
+}
+
+    main h1, main h2, main h3, main h4, main h5, main h6 {
+        line-height: 1.25 !important;
+        overflow-wrap: anywhere;
+        word-break: normal;
+    }
+
+    main p, main li, main td, main th, main label, main button, main a, main span, main div {
+        line-height: 1.5;
+    }
+/* Global no-page-scroll fix: the page itself must never need a
+           horizontal scrollbar. Anything meant to scroll sideways (a wide
+           table, a code block) still can - it just does that inside its
+           own overflow:auto box (.kd-table-wrap, .overflow-x-auto, etc.),
+           which this does not affect, since that box clips its own content
+           before it ever reaches html/body's edge. This is the backstop:
+           individual fixes below are what let content actually shrink to
+           fit instead of relying on this to hide the overflow. */
+html, body {
+    overflow-x: hidden;
+    max-width: 100%;
+}
+/* Long unbroken text (a filename, a code, a URL with no spaces) is
+           the one thing that can still force a table or card wider than
+           its box even with the backstop above - wrap it instead. */
+.kd-panel-note, .pb-TILE-val,
+.kd-stat-value, .kd-stat-foot {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+main p {
+    margin-bottom: 0;
+}
+
+main .leading-none {
+    line-height: 1.15 !important;
+}
+
+main .leading-tight {
+    line-height: 1.25 !important;
+}
+
+main .leading-snug {
+    line-height: 1.35 !important;
+}
+
+main .whitespace-nowrap {
+    line-height: 1.35 !important;
+}
+
+main table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+main th, main td {
+    vertical-align: middle;
+}
+
+main canvas {
+    display: block;
+}
+
+main code {
+    line-height: 1.4;
+}
+
+/* Prevent transformed/fixed UI elements from painting text twice. */
+.sidebar-link, .visual-expanded, .table-expanded, .image-lightbox {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Sidebar active-page state */
+.sidebar-link {
+    position: relative;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+
+    .sidebar-link:hover {
+        transform: translateX(2px);
+    }
+
+    .sidebar-link.sidebar-link-active {
+        background: rgba(20, 184, 166, .18);
+        color: theme('colors.white');
+        box-shadow: inset 3px 0 0 theme('colors.teal.400');
+    }
+
+        .sidebar-link.sidebar-link-active::after {
+            content: '';
+            position: absolute;
+            right: .65rem;
+            top: 50%;
+            width: .4rem;
+            height: .4rem;
+            border-radius: 9999px;
+            background: theme('colors.teal.300');
+            transform: translateY(-50%);
+        }
+
+.sidebar-section-active > summary {
+    color: theme('colors.white');
+    background: rgba(20, 184, 166, .08);
+}
+
+/* Presentation-focused UI */
+:root {
+    --MIS-teal: theme('colors.teal.700');
+    --MIS-ink: theme('colors.slate.900');
+}
+
+body {
+    background: linear-gradient(135deg,theme('colors.slate.50') 0%,#eef2f7 100%);
+}
+
+.app-shell {
+    min-height: 100vh;
+}
+
+.app-sidebar {
+    box-shadow: 7px 0 30px rgba(15,23,42,.08);
+}
+
+.app-content {
+    background: transparent;
+}
+
+.topbar {
+    box-shadow: 0 1px 0 rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.04);
+}
+
+.page-wrap {
+    width: 100%;
+    max-width: 1700px;
+    margin: 0 auto;
+}
+
+    .page-wrap input:not([type="hidden"]), .page-wrap select, .page-wrap textarea {
+        transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+    }
+
+        .page-wrap input:not([type="hidden"]):focus, .page-wrap select:focus, .page-wrap textarea:focus {
+            border-color: theme('colors.teal.500') !important;
+            box-shadow: 0 0 0 3px rgba(20,184,166,.12) !important;
+            outline: none;
+        }
+
+    .page-wrap table tbody tr {
+        transition: background-color .12s ease;
+    }
+
+        .page-wrap table tbody tr:hover {
+            background: theme('colors.slate.50');
+        }
+
+    .page-wrap a {
+        text-underline-offset: 3px;
+    }
+
+        .page-wrap button, .page-wrap a[class*="rounded-xl"], .page-wrap a[class*="rounded-lg"] {
+            transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+        }
+
+            .page-wrap button:hover, .page-wrap a[class*="rounded-xl"]:hover, .page-wrap a[class*="rounded-lg"]:hover {
+                box-shadow: 0 6px 18px rgba(15,23,42,.08);
+            }
+
+.data-card {
+    border-radius: 1rem;
+    background: theme('colors.white');
+    box-shadow: 0 1px 2px rgba(15,23,42,.04),0 0 0 1px rgba(226,232,240,.9);
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+    .section-title h2 {
+        font-size: 1.15rem;
+        font-weight: 900;
+        letter-spacing: -.02em;
+        color: theme('colors.slate.900');
+    }
+
+    .section-title p {
+        margin: .2rem 0 0;
+        color: theme('colors.slate.500');
+        font-size: .82rem;
+    }
+
+.kpi-card {
+    position: relative;
+    overflow: hidden;
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 14px 35px rgba(15,23,42,.09);
+    }
+
+    .kpi-card::after {
+        content: '';
+        position: absolute;
+        width: 90px;
+        height: 90px;
+        right: -35px;
+        top: -35px;
+        border-radius: 999px;
+        background: rgba(20,184,166,.07);
+    }
+
+.present-mode .app-sidebar {
+    display: block !important;
+}
+
+.present-mode .app-content {
+    width: auto;
+}
+
+.present-mode .topbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    transition: left .18s ease;
+}
+/* Fixed positioning takes the header out of .app-main-area's flow, so
+           unlike the normal layout (which just shifts via margin-left) it
+           needs its own left-offset kept in sync with the sidebar's width -
+           otherwise it always starts at the screen edge and sits under the
+           sidebar, which is fixed on top of it (z-index 40 vs 20). */
+@media (min-width: 1024px) {
+    .present-mode .topbar {
+        left: 18rem;
+    }
+
+    .present-mode .app-shell.sidebar-is-collapsed .topbar {
+        left: 3.25rem;
+    }
+}
+
+.present-mode .page-wrap {
+    max-width: 1900px;
+    padding-top: 5rem;
+}
+
+.present-mode .presentation-hide {
+    display: none !important;
+}
+/* In presenting mode navigation stays visible, while editing controls disappear. */
+.present-mode .presentation-edit {
+    display: none !important;
+}
+
+.present-mode .presentation-edit-link {
+    display: none !important;
+}
+
+.present-mode #presentationModeBtn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border-color: theme('colors.teal.700');
+    background: theme('colors.teal.700');
+    color: theme('colors.white');
+}
+
+.present-mode .presentation-scale {
+    zoom: 1.04;
+}
+
+.mobile-nav-fab {
+    display: none;
+    position: fixed;
+    top: .85rem;
+    left: .85rem;
+    z-index: 50;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    border: 0;
+    border-radius: .85rem;
+    background: theme('colors.slate.950');
+    box-shadow: 0 8px 20px rgba(2,6,23,.35);
+    cursor: pointer;
+}
+
+    .mobile-nav-fab span {
+        display: block;
+        height: 2px;
+        width: 20px;
+        border-radius: 2px;
+        background: theme('colors.teal.300');
+        transition: transform .18s ease, opacity .18s ease;
+    }
+    /* Bars morph into an X while the drawer is open. */
+    .mobile-nav-fab[aria-expanded="true"] span:nth-child(1) {
+        transform: translateY(6px) rotate(45deg);
+    }
+
+    .mobile-nav-fab[aria-expanded="true"] span:nth-child(2) {
+        opacity: 0;
+    }
+
+    .mobile-nav-fab[aria-expanded="true"] span:nth-child(3) {
+        transform: translateY(-6px) rotate(-45deg);
+    }

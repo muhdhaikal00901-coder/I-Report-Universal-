@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Dashboard layout"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0f766e"/></marker><linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#083a37"/></linearGradient><linearGradient id="cv2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#241e7a"/></linearGradient></defs><rect width="760" height="440" fill="#f1f5f9"/><rect x="18" y="18" width="724" height="404" rx="14" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<path d="M32 18 H728 a14 14 0 0 1 14 14 V46 H18 V32 a14 14 0 0 1 14 -14 z" fill="#111827"/>
+<text x="36" y="38" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#e2e8f0" font-weight="700" text-anchor="start">MIS KPI Dashboard</text>
+<rect x="18" y="46" width="138" height="376" rx="0" fill="#111827" stroke="#111827" stroke-width="1.4"/>
+<rect x="26" y="60" width="122" height="22" rx="6" fill="#0f766e" stroke="#0f766e" stroke-width="1.4"/>
+<text x="36" y="75" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#ffffff" font-weight="800" text-anchor="start">Dashboard</text>
+<text x="36" y="102" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">IT Performance</text>
+<text x="36" y="129" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Cybersecurity</text>
+<text x="36" y="156" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Data Explorer</text>
+<text x="36" y="183" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Widget Builder</text>
+<text x="36" y="210" font-family="system-ui,Segoe UI,Arial" font-size="10.5" fill="#93a3b8" font-weight="600" text-anchor="start">Manual</text>
+<text x="172" y="76" font-family="system-ui,Segoe UI,Arial" font-size="16" fill="#0f172a" font-weight="800" text-anchor="start">A dashboard, every time</text>
+<rect x="172" y="96" width="178" height="78" rx="11" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+<text x="188" y="124" font-family="system-ui,Segoe UI,Arial" font-size="22" fill="#0f172a" font-weight="900" text-anchor="start">5/5</text>
+<text x="188" y="146" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#475569" font-weight="600" text-anchor="start">Uptime</text>
+<rect x="188" y="152" width="74" height="16" rx="99" fill="#059669" stroke="#059669" stroke-width="1.4"/>
+<text x="225" y="164" font-family="system-ui,Segoe UI,Arial" font-size="7.5" fill="#fff" font-weight="800" text-anchor="middle">ON TARGET</text>
+<rect x="366" y="96" width="178" height="78" rx="11" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+<text x="382" y="124" font-family="system-ui,Segoe UI,Arial" font-size="22" fill="#0f172a" font-weight="900" text-anchor="start">95.0%</text>
+<text x="382" y="146" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#475569" font-weight="600" text-anchor="start">KPI achievement</text>
+<rect x="382" y="152" width="74" height="16" rx="99" fill="#d97706" stroke="#d97706" stroke-width="1.4"/>
+<text x="419" y="164" font-family="system-ui,Segoe UI,Arial" font-size="7.5" fill="#fff" font-weight="800" text-anchor="middle">IN PROGRESS</text>
+<rect x="560" y="96" width="178" height="78" rx="11" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="576" y="124" font-family="system-ui,Segoe UI,Arial" font-size="22" fill="#0f172a" font-weight="900" text-anchor="start">24</text>
+<text x="576" y="146" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#475569" font-weight="600" text-anchor="start">KPI categories</text>
+<rect x="576" y="152" width="74" height="16" rx="99" fill="#64748b" stroke="#64748b" stroke-width="1.4"/>
+<text x="613" y="164" font-family="system-ui,Segoe UI,Arial" font-size="7.5" fill="#fff" font-weight="800" text-anchor="middle">REFERENCE</text>
+<rect x="172" y="186" width="272" height="172" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="188" y="212" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#0f172a" font-weight="800" text-anchor="start">Chart</text>
+<rect x="202" y="270" width="28" height="64" rx="3" fill="#0f766e" opacity="0.45"/>
+<rect x="202" y="296" width="28" height="38" rx="3" fill="#0f766e" opacity="0.56"/>
+<rect x="202" y="246" width="28" height="88" rx="3" fill="#0f766e" opacity="0.67"/>
+<rect x="202" y="282" width="28" height="52" rx="3" fill="#0f766e" opacity="0.78"/>
+<rect x="202" y="260" width="28" height="74" rx="3" fill="#0f766e" opacity="0.89"/>
+<rect x="458" y="186" width="286" height="172" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="474" y="212" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#0f172a" font-weight="800" text-anchor="start">Data table</text>
+<rect x="474" y="224" width="254" height="18" rx="3" fill="#f1f5f9"/>
+<rect x="474" y="250" width="254" height="18" rx="3" fill="#f1f5f9"/>
+<rect x="474" y="276" width="254" height="18" rx="3" fill="#f1f5f9"/>
+<rect x="474" y="302" width="254" height="18" rx="3" fill="#f1f5f9"/>
+<rect x="474" y="328" width="254" height="18" rx="3" fill="#f1f5f9"/>
+<text x="172" y="382" font-family="system-ui,Segoe UI,Arial" font-size="11" fill="#94a3b8" font-weight="400" text-anchor="start">Cards on top · charts and tables below · your own visuals last</text></svg>

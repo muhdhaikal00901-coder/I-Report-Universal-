@@ -1,0 +1,338 @@
+@page
+@model MIS.KPI.Pages.Help.HelpModel
+@using Microsoft.AspNetCore.Html
+@{
+    ViewData["Title"] = "Handbook";
+
+    Func<string, IHtmlContent> fmt = raw =>
+    {
+        var s = System.Net.WebUtility.HtmlEncode(raw ?? "");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\*\*(.+?)\*\*", "<b>$1</b>");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"`(.+?)`", "<code>$1</code>");
+        return Html.Raw(s);
+    };
+}
+@*
+    The reference half. Search first, because that is how a reference is
+    actually used - nobody reads a handbook from the cover. Turning pages is
+    there for the people who do.
+
+    Every entry is rendered into the markup rather than fetched one at a time,
+    so Ctrl+F and Print both cover the whole book, and the content is readable
+    with no script at all.
+*@
+
+<div class="hb-head no-print">
+    <div>
+        <div class="hb-kicker">Handbook</div>
+        <h1>How it works, and why</h1>
+        <p>
+            @Model.Entries.Count entries. Signed in as <b>@Model.Role</b>@(Model.ShowAdmin ? "" : ", so administration entries are hidden").
+            Looking for step-by-step? That is the <a asp-page="/Help/Guide">tutorial</a>.
+        </p>
+    </div>
+    @* button: print every entry *@
+    <button type="button" onclick="window.print()" class="hb-btn">Print</button>
+</div>
+
+<div class="hb-search no-print">
+    <input type="search" id="hbSearch" placeholder="Search &mdash; try &ldquo;RM&rdquo;, &ldquo;blank&rdquo;, &ldquo;tenant&rdquo;, &ldquo;role&rdquo;&hellip;"
+           autocomplete="off" spellcheck="false" aria-label="Search the handbook" />
+    <span class="hb-hits" data-hb-hits></span>
+</div>
+
+<div class="hb-shell">
+
+    <aside class="hb-rail no-print">
+        @{ var lastSection = ""; }
+        @for (var i = 0; i < Model.Entries.Count; i++)
+        {
+            var entry = Model.Entries[i];
+            if (entry.Section != lastSection)
+            {
+                lastSection = entry.Section;
+                <div class="hb-rail-head">@entry.Section</div>
+            }
+            @* button: open this entry *@
+            <button type="button" class="hb-rail-item accent-@entry.Accent"
+                    data-hb-go="@i" data-hb-title="@entry.Title">
+                @entry.Title
+            </button>
+        }
+    </aside>
+
+    <div class="hb-reader">
+        @for (var i = 0; i < Model.Entries.Count; i++)
+        {
+            var entry = Model.Entries[i];
+
+            <article class="hb-entry accent-@entry.Accent @(i == 0 ? "is-current" : "")"
+                     data-hb-entry="@i"
+                     data-hb-text="@($"{entry.Title} {entry.Section} {entry.Keywords} {entry.Summary}")">
+
+                <div class="hb-top">
+                    <div class="hb-section">@entry.Section</div>
+                    <h2>@entry.Title</h2>
+                    <p class="hb-summary">@fmt(entry.Summary)</p>
+                </div>
+
+                <div class="hb-visual">
+                    <img src="~/images/guide/@entry.Image" alt="" aria-hidden="true" loading="lazy" />
+                </div>
+
+                <div class="hb-detail">
+                    <div class="hb-label">The rules</div>
+                    <ul class="hb-rules">
+                        @foreach (var rule in entry.Rules)
+                        {
+                            <li>@fmt(rule)</li>
+                        }
+                    </ul>
+
+                    @if (!string.IsNullOrWhiteSpace(entry.Why))
+                    {
+                        <div class="hb-why">
+                            <div class="hb-label">Why it is like this</div>
+                            <p>@fmt(entry.Why)</p>
+                        </div>
+                    }
+
+                    <div class="hb-folio">@(i + 1) of @Model.Entries.Count</div>
+                </div>
+            </article>
+        }
+
+        <div class="hb-empty" data-hb-empty hidden>
+            <p>Nothing matches that.</p>
+            <p class="hb-empty-hint">Try a shorter word &mdash; entries also match on keywords, not just headings.</p>
+        </div>
+
+        <div class="hb-nav no-print">
+            @* button: previous entry *@
+            <button type="button" data-hb-prev class="hb-btn">&larr; Back</button>
+            <span class="hb-count" data-hb-count></span>
+            @* button: next entry *@
+            <button type="button" data-hb-next class="hb-btn is-go">Next &rarr;</button>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .hb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+        .hb-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #4f46e5; }
+        .hb-head h1 { margin: .15rem 0 .35rem; font-size: 2rem; font-weight: 900; letter-spacing: -.02em; color: #0f172a; }
+        .hb-head p { margin: 0; color: #64748b; font-size: .92rem; }
+        .hb-head a { color: #0f766e; font-weight: 700; }
+
+        .hb-btn { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 12px; padding: .55rem 1.1rem; font: 700 .82rem inherit; cursor: pointer; }
+        .hb-btn:hover { border-color: #4f46e5; color: #4f46e5; }
+        .hb-btn.is-go { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+        .hb-btn.is-go:hover { background: #4338ca; }
+        .hb-btn:disabled { opacity: .4; cursor: default; }
+
+        .hb-search { position: relative; margin-bottom: 1.4rem; }
+        .hb-search input { width: 100%; border: 1px solid #cbd5e1; background: #fff; border-radius: 14px;
+                           padding: .85rem 6rem .85rem 1.1rem; font: 400 .95rem inherit; color: #0f172a; }
+        .hb-search input:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.14); }
+        .hb-hits { position: absolute; right: 1.1rem; top: 50%; transform: translateY(-50%);
+                   font-size: 11px; font-weight: 800; color: #94a3b8; }
+
+        .hb-shell { display: grid; grid-template-columns: 234px minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+
+        .hb-rail { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding-right: .3rem; }
+        .hb-rail-head { margin: 1rem 0 .35rem; font-size: 10px; font-weight: 800; letter-spacing: .14em;
+                        text-transform: uppercase; color: #94a3b8; }
+        .hb-rail-head:first-child { margin-top: 0; }
+        .hb-rail-item { display: block; width: 100%; text-align: left; border: 0; background: transparent;
+                        border-left: 2px solid #e2e8f0; padding: .42rem .7rem; font: 600 .84rem inherit;
+                        color: #475569; cursor: pointer; }
+        .hb-rail-item:hover { color: #0f172a; border-left-color: #94a3b8; }
+        .hb-rail-item.is-on { color: #0f766e; border-left-color: #0f766e; font-weight: 800; background: #f0fdfa; border-radius: 0 8px 8px 0; }
+        .accent-indigo.hb-rail-item.is-on { color: #4f46e5; border-left-color: #4f46e5; background: #eef2ff; }
+        .hb-rail-item[hidden] { display: none; }
+
+        /* ---- entry ---- */
+        .hb-entry { display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "top top" "visual detail";
+                    gap: 0 1.7rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 1.8rem;
+                    box-shadow: 0 14px 44px rgba(15,23,42,.07); }
+        .hb-entry.is-current { display: grid; }
+        .hb-entry.turn { animation: hb-turn .3s cubic-bezier(.2,.7,.3,1); }
+        @@keyframes hb-turn { from { opacity: .2; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+        .hb-top { grid-area: top; margin-bottom: 1.4rem; }
+        .hb-section { font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; color: #0f766e; }
+        .accent-indigo .hb-section { color: #4f46e5; }
+        .hb-entry h2 { margin: .3rem 0 .55rem; font-size: 1.62rem; font-weight: 900; letter-spacing: -.02em; color: #0f172a; line-height: 1.12; }
+        .hb-summary { margin: 0; font-size: 1rem; line-height: 1.6; color: #1e293b; max-width: 68ch; }
+
+        .hb-visual { grid-area: visual; background: #f8fafc; border: 1px solid #e8edf3; border-radius: 14px; padding: .8rem; align-self: start; }
+        .hb-visual img { display: block; width: 100%; height: auto; border-radius: 9px; }
+
+        .hb-detail { grid-area: detail; min-width: 0; color: #334155; }
+        .hb-label { font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #94a3b8; margin-bottom: .5rem; }
+
+        .hb-rules { margin: 0 0 1.3rem; padding: 0; list-style: none; }
+        .hb-rules li { position: relative; padding-left: 1.1rem; margin: .5rem 0; font-size: .88rem; line-height: 1.6; }
+        .hb-rules li::before { content: ""; position: absolute; left: 0; top: .6em; width: 5px; height: 5px; border-radius: 50%; background: #0f766e; opacity: .6; }
+        .accent-indigo .hb-rules li::before { background: #4f46e5; }
+
+        .hb-why { border-left: 3px solid #0f766e; background: #f0fdfa; padding: .75rem 1rem; border-radius: 0 11px 11px 0; }
+        .accent-indigo .hb-why { border-left-color: #4f46e5; background: #eef2ff; }
+        .hb-why .hb-label { color: #0f766e; margin-bottom: .25rem; }
+        .accent-indigo .hb-why .hb-label { color: #4f46e5; }
+        .hb-why p { margin: 0; font-size: .86rem; line-height: 1.6; color: #475569; }
+
+        .hb-detail code, .hb-summary code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                                            font-size: .84em; background: #f1f5f9; padding: .08rem .3rem; border-radius: 4px; }
+
+        .hb-folio { margin-top: 1.2rem; font-size: 10px; font-weight: 800; letter-spacing: .1em; color: #cbd5e1; }
+
+        .hb-empty { padding: 3rem 1rem; text-align: center; color: #64748b; }
+        .hb-empty p { margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f172a; }
+        .hb-empty-hint { margin-top: .4rem !important; font-size: .86rem !important; font-weight: 400 !important; color: #94a3b8 !important; }
+
+        .hb-nav { display: flex; align-items: center; justify-content: center; gap: 1.2rem; margin-top: 1.2rem; }
+        .hb-count { min-width: 92px; text-align: center; font-size: .82rem; font-weight: 700; color: #94a3b8; }
+
+        @@media (max-width: 1000px) {
+            .hb-shell { grid-template-columns: minmax(0, 1fr); }
+            .hb-rail { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: .3rem; }
+            .hb-rail-head { width: 100%; margin: .6rem 0 .1rem; }
+            .hb-rail-item { width: auto; border: 1px solid #e2e8f0; border-radius: 99px; padding: .32rem .8rem; }
+            .hb-entry { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "visual" "detail"; gap: 1.1rem; padding: 1.2rem; }
+        }
+
+        @@media print {
+            .no-print, aside, nav, header, footer, .hb-rail, .hb-nav, .hb-search { display: none !important; }
+            .hb-entry { display: grid !important; box-shadow: none; border: 0; page-break-after: always; padding: 0; }
+            .hb-entry:last-of-type { page-break-after: auto; }
+        }
+
+        @@media (prefers-reduced-motion: reduce) { .hb-entry.turn { animation: none; } }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var entries = Array.prototype.slice.call(document.querySelectorAll('[data-hb-entry]'));
+            if (!entries.length) return;
+
+            var rail = Array.prototype.slice.call(document.querySelectorAll('[data-hb-go]'));
+            var search = document.getElementById('hbSearch');
+            var hits = document.querySelector('[data-hb-hits]');
+            var empty = document.querySelector('[data-hb-empty]');
+            var count = document.querySelector('[data-hb-count]');
+            var prev = document.querySelector('[data-hb-prev]');
+            var next = document.querySelector('[data-hb-next]');
+
+            var at = 0;
+            var visible = entries.map(function (_, i) { return i; });
+
+            function show(i, animate) {
+                if (!visible.length) return;
+
+                // Clamp to what the current search left on the table, so Next
+                // walks the filtered set rather than jumping to a hidden entry.
+                if (visible.indexOf(i) < 0) {
+                    i = visible.reduce(function (best, v) {
+                        return Math.abs(v - i) < Math.abs(best - i) ? v : best;
+                    }, visible[0]);
+                }
+                at = i;
+
+                entries.forEach(function (el, k) {
+                    el.classList.toggle('is-current', k === at);
+                    el.classList.remove('turn');
+                });
+                if (animate) { var el = entries[at]; void el.offsetWidth; el.classList.add('turn'); }
+
+                rail.forEach(function (b) {
+                    b.classList.toggle('is-on', parseInt(b.getAttribute('data-hb-go'), 10) === at);
+                });
+
+                var pos = visible.indexOf(at) + 1;
+                if (count) count.textContent = pos + ' / ' + visible.length;
+                if (prev) prev.disabled = pos <= 1;
+                if (next) next.disabled = pos >= visible.length;
+
+                try { localStorage.setItem('mis-hb-at', String(at)); } catch (e) { }
+            }
+
+            function step(by) {
+                var pos = visible.indexOf(at);
+                var to = visible[Math.max(0, Math.min(visible.length - 1, pos + by))];
+                if (to !== undefined) show(to, true);
+            }
+
+            if (prev) prev.addEventListener('click', function () { step(-1); });
+            if (next) next.addEventListener('click', function () { step(1); });
+
+            rail.forEach(function (b) {
+                b.addEventListener('click', function () {
+                    show(parseInt(b.getAttribute('data-hb-go'), 10), true);
+                    document.querySelector('.hb-reader').scrollIntoView({ block: 'start', behavior: 'smooth' });
+                });
+            });
+
+            function filter() {
+                var q = (search ? search.value : '').trim().toLowerCase();
+                visible = [];
+
+                entries.forEach(function (el, i) {
+                    // Entries carry their own keywords, so "RM" finds the
+                    // aggregation entry even though the heading never says it.
+                    var hay = (el.getAttribute('data-hb-text') || '').toLowerCase()
+                            + ' ' + el.textContent.toLowerCase();
+                    var match = !q || hay.indexOf(q) >= 0;
+                    if (match) visible.push(i);
+
+                    var item = rail.filter(function (b) {
+                        return parseInt(b.getAttribute('data-hb-go'), 10) === i;
+                    })[0];
+                    if (item) item.hidden = !match;
+                });
+
+                // Hide a section heading whose entries have all been filtered out.
+                document.querySelectorAll('.hb-rail-head').forEach(function (head) {
+                    var any = false, node = head.nextElementSibling;
+                    while (node && node.classList.contains('hb-rail-item')) {
+                        if (!node.hidden) { any = true; break; }
+                        node = node.nextElementSibling;
+                    }
+                    head.hidden = !any;
+                });
+
+                if (hits) hits.textContent = q ? (visible.length + (visible.length === 1 ? ' entry' : ' entries')) : '';
+
+                var none = visible.length === 0;
+                if (empty) empty.hidden = !none;
+                entries.forEach(function (el) { if (none) el.classList.remove('is-current'); });
+                if (prev) prev.disabled = none;
+                if (next) next.disabled = none;
+                if (count && none) count.textContent = '0 / 0';
+
+                if (!none) show(visible.indexOf(at) >= 0 ? at : visible[0], false);
+            }
+
+            if (search) {
+                search.addEventListener('input', filter);
+                search.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') { search.value = ''; filter(); search.blur(); }
+                });
+            }
+
+            document.addEventListener('keydown', function (e) {
+                if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+                if (e.key === '/') { e.preventDefault(); if (search) search.focus(); }
+                if (e.key === 'ArrowRight') { step(1); }
+                if (e.key === 'ArrowLeft') { step(-1); }
+            });
+
+            var saved = 0;
+            try { saved = parseInt(localStorage.getItem('mis-hb-at') || '0', 10) || 0; } catch (e) { }
+            show(Math.min(saved, entries.length - 1), false);
+        })();
+    </script>
+}

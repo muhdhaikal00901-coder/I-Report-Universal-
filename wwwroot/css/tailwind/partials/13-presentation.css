@@ -1,0 +1,96 @@
+/* ============================================================
+   PRESENTATION STANDARD - stat cards and tiles, all six dashboards.
+
+   The strip used to be solid saturated gradients with ~38px of white
+   numerals. On a projector that reads as a wall of colour before it reads as
+   information, and now that status resolves to three colours the whole strip
+   is frequently one of them - at which point the colour is telling the room
+   nothing while dominating the slide.
+
+   This keeps every figure and every status, and spends far less ink on them:
+   white card, one 4px colour bar down the left edge, dark number, grey
+   caption. Colour goes back to being a signal rather than the background.
+
+   CSS only, deliberately - it applies to all six pages at once and can be
+   reverted by deleting this block, with no markup to unpick.
+   ============================================================ */
+
+.pb-TILE,
+.kd-stat {
+    background: theme('colors.white') !important;
+    border: 1px solid #e8edf3;
+    border-left: 4px solid theme('colors.slate.300');
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+/* The decorative orb was there to lift a solid gradient. On white it is
+   just a grey smudge behind the number. */
+.pb-TILE-orb {
+    display: none !important;
+}
+
+.pb-TILE-cap,
+.kd-stat-label {
+    color: theme('colors.slate.500') !important;
+}
+
+.pb-TILE-val,
+.kd-stat-value {
+    color: theme('colors.slate.900') !important;
+}
+
+.pb-TILE-note,
+.kd-stat-foot {
+    color: theme('colors.slate.400') !important;
+}
+
+/* ---- the colour bar, and a matching flag pill ---- */
+.st-green,
+.kd-stat-good {
+    border-left-color: theme('colors.emerald.600');
+}
+
+.st-amber,
+.kd-stat-warn {
+    border-left-color: theme('colors.amber.600');
+}
+
+.st-red,
+.kd-stat-bad,
+.st-slate,
+.kd-stat-none {
+    border-left-color: theme('colors.rose.600');
+}
+
+.st-green .pb-TILE-flag,
+.kd-stat-good .kd-stat-flag {
+    background: theme('colors.emerald.50') !important;
+    color: theme('colors.emerald.700') !important;
+}
+
+.st-amber .pb-TILE-flag,
+.kd-stat-warn .kd-stat-flag {
+    background: theme('colors.amber.50') !important;
+    color: theme('colors.amber.700') !important;
+}
+
+.st-red .pb-TILE-flag,
+.kd-stat-bad .kd-stat-flag,
+.st-slate .pb-TILE-flag,
+.kd-stat-none .kd-stat-flag {
+    background: theme('colors.rose.50') !important;
+    color: theme('colors.rose.700') !important;
+}
+
+/* Cross-filter still has to read on a white card: dimming alone is invisible
+   here, so the selection gets a tinted wash and a heavier bar. */
+.xf-on {
+    filter: none;
+    background: theme('colors.slate.50') !important;
+    border-left-width: 6px;
+}
+
+.xf-off {
+    opacity: .45;
+    filter: none;
+}

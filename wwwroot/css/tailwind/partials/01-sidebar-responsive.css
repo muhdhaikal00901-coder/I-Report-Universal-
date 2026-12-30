@@ -1,0 +1,187 @@
+/* ============================================================
+   Responsive Sidebar
+   Keep the MIS navigation as a vertical sidebar on every
+   screen size. On mobile it becomes a fixed slide-out drawer,
+   NOT a horizontal header.
+   ============================================================ */
+
+.app-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 18rem;
+    max-width: 85vw;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 40;
+    background: theme('colors.slate.950');
+    transition: transform .2s ease, width .18s ease;
+    overscroll-behavior: contain;
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+    .app-sidebar {
+        transform: translateX(0);
+    }
+
+    .app-shell > .app-main-area {
+        margin-left: 18rem;
+        transition: margin-left .18s ease;
+    }
+}
+
+/* Mobile */
+@media (max-width: 1023px) {
+    .mobile-nav-fab {
+        display: flex;
+    }
+
+    .app-sidebar {
+        width: 18rem;
+        max-width: 85vw;
+        transform: translateX(0);
+    }
+
+        .app-sidebar.mobile-nav-collapsed {
+            transform: translateX(-100%);
+        }
+
+    .app-shell > .app-main-area {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    /* Keep the sidebar vertical */
+    .app-sidebar nav {
+        display: block;
+    }
+
+    .app-sidebar .sidebar-link {
+        display: block;
+        width: 100%;
+    }
+
+    /* Prevent the sidebar from becoming a horizontal row */
+    .app-sidebar .sidebar-brand {
+        display: block;
+    }
+
+    /* Clear space for the fixed hamburger button so it doesn't sit on
+       top of the page title. */
+    .topbar {
+        padding-left: 4.25rem;
+    }
+
+    .present-mode .topbar {
+        left: 0;
+        padding-left: 4.25rem;
+    }
+}
+
+@media print {
+    .topbar, .presentation-hide, .presentation-edit {
+        display: none !important;
+    }
+
+    body {
+        background: theme('colors.white') !important;
+    }
+
+    .page-wrap {
+        max-width: none !important;
+    }
+}
+
+/* Dashboard widgets: drag-to-reorder + resize (see dashboard-widgets.js).
+           Locked by default - only active once the "Edit" button in
+           the topbar turns on body.layout-edit-mode, and that toggle is
+           session-only (starts off on every page load), same rule as
+           presentation mode. */
+.dash-widget-active {
+    position: relative;
+    max-width: 100%;
+}
+    /* Any widget carrying an explicit height (a size the user set while
+           editing) must clip and scroll its own content. Without this, a
+           height smaller than the content lets that content spill out and
+           overlap the section below, because overflow defaults to visible. */
+    .dash-widget-active[style*="height"] {
+        overflow: auto;
+    }
+
+body.layout-edit-mode .dash-widget-active {
+    resize: both;
+    overflow: auto;
+    min-width: 240px;
+    min-height: 140px;
+}
+
+body.layout-edit-mode .dash-widget-grid-active > .dash-widget-active .dash-drag-handle {
+    cursor: grab;
+}
+
+    body.layout-edit-mode .dash-widget-grid-active > .dash-widget-active .dash-drag-handle:active {
+        cursor: grabbing;
+    }
+
+.dash-widget-dragging {
+    opacity: 0.4;
+    outline: 2px dashed theme('colors.slate.400');
+}
+
+.dash-drag-handle {
+    display: none;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    z-index: 5;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
+    color: theme('colors.slate.400');
+    background: rgba(148,163,184,0.12);
+    cursor: grab;
+    user-select: none;
+}
+
+body.layout-edit-mode .dash-drag-handle {
+    display: flex;
+}
+
+.dash-drag-handle:hover {
+    color: theme('colors.slate.600');
+    background: rgba(148,163,184,0.25);
+}
+
+.dash-widget-active:hover .dash-drag-handle {
+    color: theme('colors.slate.500');
+}
+/* A subtle "you're in edit mode" cue so it's never ambiguous whether
+           dragging/resizing will actually do anything right now. */
+body.layout-edit-mode .dash-widget-active {
+    outline: 1px dashed theme('colors.slate.300');
+    outline-offset: 2px;
+}
+
+/* icon-only buttons keep their size when the top bar gets tight */
+#presentationModeBtn,
+#editLayoutBtn {
+    flex: none;
+}
+
+#presentationModeBtn svg,
+#editLayoutBtn svg {
+    flex: none;
+}
+
+#editLayoutBtn[aria-pressed="true"] {
+    background: theme('colors.slate.900');
+    color: theme('colors.white');
+    border-color: theme('colors.slate.900');
+}

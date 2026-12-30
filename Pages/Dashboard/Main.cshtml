@@ -1,0 +1,410 @@
+@page
+@model MIS.KPI.Pages.Dashboard.MainModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Dashboard";
+    // Key the self-service strip below reads. Without it the widgets
+    // MainModel already loads for "Dashboard" had nowhere to render.
+    ViewData["SelfServicePageKey"] = "Dashboard";
+
+    var scored = Model.Data.KpiCatalog.Count(x => x.LatestMark.HasValue);
+    var totalKpis = Model.Data.KpiCatalog.Count;
+    var pendingKpis = totalKpis - scored;
+    var weighted = Model.Data.KpiCatalog.Sum(x => x.LatestTotalScore ?? 0);
+    var scoredWeight = Model.Data.KpiCatalog.Where(x => x.LatestMark.HasValue).Sum(x => x.WeightagePct ?? 0) * 100;
+
+    var hasTickets = Model.Data.Helpdesk.TotalTickets > 0;
+    var resolvedPct = hasTickets
+    ? Model.Data.Helpdesk.ResolvedTickets * 100.0 / Model.Data.Helpdesk.TotalTickets
+    : 0;
+
+    // An empty table is not a result. Every guard below exists because the
+    // previous Band() logic had no "no data" state and forced a verdict
+    // regardless: on a freshly cleared database it showed "KPIs scored 0 of 0"
+    // in green, "Projects complete 0 of 0" in amber and "Helpdesk resolved 0%"
+    // in red - three tiles asserting an achievement, a delay and a failure
+    // where nothing had been measured at all. Reference is the truthful
+    // answer until data is imported.
+    var hasKpis = totalKpis > 0;
+    var hasAchievement = Model.Data.MonthlyTrend.Count > 0;
+
+    // Three live states. Green = meeting its target, amber = genuinely still
+    // in flight or not yet due, red = behind. A raw count with no target
+    // cannot carry a status, so each TILE below is expressed against
+    // something it can actually be measured against - and where that is
+    // impossible the tile reports Reference rather than claiming a verdict.
+    //
+    // The banding itself now comes from CardStatusEvaluator, the same source
+    // the five workbook dashboards use, so a tile here and a card there can
+    // no longer disagree about what "on target" means.
+
+    // report-editor.js ("Edit") identifies an element by an explicit
+    // id first, and only falls back to a tag+index path from <body> when
+    // there isn't one. That path shifts whenever an earlier sibling appears
+    // or disappears - e.g. the "Welcome back" banner in _Layout.cshtml,
+    // which only shows right after login - so a saved edit made under one
+    // path can silently land on a different element once the banner's
+    // presence differs. Every TILE gets a real id below so its identity
+    // stays fixed regardless of what else is on the page.
+
+    // Plain-language "how was this number gathered and calculated" text for the
+    // Edit panel (report-editor.js reads it from data-tile-* attributes). It is
+    // built from the SAME variables as the tile values below, so the worked
+    // calculation always shows the real figures on screen.
+    var tileFy = Model.Data.FiscalYear;
+    var tileTarget = Model.Data.DepartmentTargetPct ?? 95;
+    string TileShort(string? t) => string.IsNullOrWhiteSpace(t) ? "" : (t.Length > 38 ? t.Substring(0, 36).TrimEnd() + "..." : t);
+    var tileScoredKpis = Model.Data.KpiCatalog.Where(x => x.LatestMark.HasValue).ToList();
+    var tileKpiLines = string.Join("\n", tileScoredKpis.Select(x =>
+        "#" + x.KpiId + " " + TileShort(x.KpiName) + ":  " + x.LatestMark!.Value.ToString("0.#") + " x "
+        + ((x.WeightagePct ?? 0) * 100).ToString("0.#") + "% = " + (x.LatestTotalScore ?? 0).ToString("0.00")));
+    var tileWeightTerms = string.Join(" + ", tileScoredKpis.Select(x => ((x.WeightagePct ?? 0) * 100).ToString("0.#") + "%"));
+    var tileGap = Model.Data.OverallAchievementPct - tileTarget;
+    var tileProjPct = Model.Data.TotalProjects > 0
+        ? (Model.Data.CompletedProjects * 100.0 / Model.Data.TotalProjects).ToString("0.#") + "%" : "n/a";
+
+    // (caption, value, small note under the value, status, source, formula, worked calculation, status rule)
+    var TILEs = new List<(string Cap, string Val, string Note, CardStatus Status, string Source, string Formula, string Calc, string Rule)>
+    {
+        // Coloured against the department target from the database, not a
+        // fixed number.
+        ("Overall achievement", Model.Data.OverallAchievementPct.ToString("0.#") + "%",
+        Model.Data.DepartmentTargetPct.HasValue ? "Target " + Model.Data.DepartmentTargetPct.Value.ToString("0.#") + "%" : "",
+        !hasAchievement ? CardStatus.Unknown
+        : CardStatusEvaluator.FromTarget(
+        Model.Data.OverallAchievementPct,
+        Model.Data.DepartmentTargetPct ?? 95,
+        higherIsBetter: true,
+        watchBand: 0.15),
+        "MIS monthly KPI results (sheet fact_mis_monthly), only rows for " + tileFy + ". The target comes from the KPI target table (dim_kpi_target).",
+        "Add up the achievement % of every monthly KPI row, then divide by the number of rows (the average).",
+        "Rows counted: " + Model.Data.TotalKpiItems + "\nAverage achievement: " + Model.Data.OverallAchievementPct.ToString("0.#") + "%\nDepartment target: " + tileTarget.ToString("0.#") + "%\nGap to target: " + (tileGap >= 0 ? "+" : "") + tileGap.ToString("0.#") + " points",
+        "Green: " + tileTarget.ToString("0.#") + "% or higher (on target)\nAmber: " + (tileTarget - tileTarget * 0.15).ToString("0.#") + "% up to target (close)\nRed: below " + (tileTarget - tileTarget * 0.15).ToString("0.#") + "%\nGrey: no data yet"),
+
+        // A mark of 3 means the target is met, the same line FromMark uses.
+        ("Weighted score", weighted.ToString("0.00") + " / 5", "",
+        !hasKpis ? CardStatus.Unknown
+        : CardStatusEvaluator.FromTarget(weighted, 3, higherIsBetter: true, watchBand: 0.34),
+        "KPI list with weightage (dim_kpi_master) and each KPI's live mark (1 to 5) worked out from the current data for " + tileFy + ".",
+        "For each scored KPI: mark x weightage = score. Add all the scores together. A KPI with no mark yet adds 0.",
+        scored == 0 ? "No KPI has a mark yet, so the total is 0.00." : tileKpiLines + "\n--------------------\nTotal score: " + weighted.ToString("0.00") + " out of 5" + (pendingKpis > 0 ? "\n" + pendingKpis + " KPI(s) not scored yet (they add 0)" : ""),
+        "Green: 3.00 or more (3 = KPI target achieved as planned)\nAmber: 1.98 to 2.99\nRed: below 1.98"),
+
+        ("KPIs scored", scored + " of " + totalKpis,
+        pendingKpis > 0 ? pendingKpis + " pending" : "",
+        CardStatusEvaluator.FromRatio(scored, totalKpis, 1.0, 0.5),
+        "KPI list (dim_kpi_master) and each KPI's live mark for " + tileFy + ".",
+        "Count the KPIs that have a mark, out of all the KPIs in the list.",
+        "KPIs in the list: " + totalKpis + "\nKPIs with a mark: " + scored + "\nStill pending: " + pendingKpis + " (no data yet, or milestone not reached)",
+        "Green: all KPIs scored\nAmber: at least half scored\nRed: less than half scored\nGrey: no KPIs imported"),
+
+        ("Weightage covered", scoredWeight.ToString("0") + "%", "",
+        !hasKpis ? CardStatus.Unknown
+        : CardStatusEvaluator.FromPercent(scoredWeight, 75, 50),
+        "KPI list weightage (dim_kpi_master), only for the KPIs that have a mark.",
+        "Add the weightage of every scored KPI. All KPIs together make 100%.",
+        "Scored KPIs: " + scored + " of " + totalKpis + "\nWeightage added up: " + (string.IsNullOrEmpty(tileWeightTerms) ? "0%" : tileWeightTerms) + "\nTotal covered: " + scoredWeight.ToString("0") + "% of 100%",
+        "Green: 75% or more\nAmber: 50% to 74%\nRed: below 50%"),
+
+        ("Projects complete", Model.Data.CompletedProjects + " of " + Model.Data.TotalProjects,
+        Model.Data.WIPProjects > 0 ? Model.Data.WIPProjects + " in progress" : "",
+        CardStatusEvaluator.FromRatio(Model.Data.CompletedProjects, Model.Data.TotalProjects, 0.8, 0.01),
+        "IT project list (sheet fact_mis_project), only projects for " + tileFy + ".",
+        "Count the projects with status 'Complete', then divide by all projects in the year.",
+        "All projects: " + Model.Data.TotalProjects + "\nComplete: " + Model.Data.CompletedProjects + "\nIn progress (WIP): " + Model.Data.WIPProjects + "\nComplete rate: " + Model.Data.CompletedProjects + " / " + Model.Data.TotalProjects + " = " + tileProjPct,
+        "Green: 80% or more complete\nAmber: 1% to 79% complete\nRed: none complete\nGrey: no projects"),
+
+        // the Kaizen target is at least 1, so any
+        // logged entry meets it. Nothing logged is a genuine miss, not a
+        // missing-data case - the sheet expects at least one.
+        ("Kaizen logged", Model.Data.TotalKaizen.ToString(), "",
+        Model.Data.TotalKaizen > 0 ? CardStatus.Good : CardStatus.Bad,
+        "Kaizen list (sheet fact_mis_kaizen), only entries for " + tileFy + ".",
+        "Count the Kaizen entries logged in the year.",
+        "Entries logged in " + tileFy + ": " + Model.Data.TotalKaizen + "\nTarget: at least 1",
+        "Green: 1 or more logged\nRed: none logged"),
+
+        // Lower is better and there is no tolerance figure in the workbook,
+        // so this is judged on presence: none logged is clean, any at all
+        // wants a look.
+        ("Security threats", Model.Data.TotalSecurityThreatsThisFy.ToString("N0"),
+        "logged this FY",
+        Model.Data.TotalSecurityThreatsThisFy == 0 ? CardStatus.Good : CardStatus.Watch,
+        "Security threat log (sheet fact_mis_security_threat), only records for " + tileFy + ".",
+        "Count the threat records logged in the year (lower is better). The threat points are added up separately for the chart.",
+        "Threat records in " + tileFy + ": " + Model.Data.TotalSecurityThreatsThisFy.ToString("N0") + "\nTotal threat points: " + Model.Data.SecurityThreatPointsThisFy.ToString("N0"),
+        "Green: none logged\nAmber: one or more logged (no tolerance limit is set)"),
+
+        ("Helpdesk resolved", hasTickets ? resolvedPct.ToString("0.#") + "%" : "\u2014",
+        Model.Data.Helpdesk.OpenTickets > 0 ? Model.Data.Helpdesk.OpenTickets + " still open" : "",
+        !hasTickets ? CardStatus.Unknown
+        : CardStatusEvaluator.FromPercent(resolvedPct, 95, 80),
+        "Helpdesk tickets (sheet fact_helpdesk_ticket). All imported tickets are counted, not only this fiscal year.",
+        "Tickets with status Resolved or Closed, divided by all tickets, x 100.",
+        "All tickets: " + Model.Data.Helpdesk.TotalTickets + "\nResolved or closed: " + Model.Data.Helpdesk.ResolvedTickets + "\nStill open: " + Model.Data.Helpdesk.OpenTickets + "\nResolved rate: " + Model.Data.Helpdesk.ResolvedTickets + " / " + Model.Data.Helpdesk.TotalTickets + " = " + resolvedPct.ToString("0.#") + "%",
+        "Green: 95% or more\nAmber: 80% to 94%\nRed: below 80%\nGrey: no tickets"),
+
+        ("Latest scorecard", Model.Data.LatestScorecardIndicator?.ToString("0") ?? "\u2014",
+        Model.Data.LatestScorecardFy ?? "",
+        Model.Data.LatestScorecardIndicator is null ? CardStatus.Unknown
+        : CardStatusEvaluator.FromPercent(Model.Data.LatestScorecardIndicator.Value, 90, 75),
+        "Scorecard records (sheet fact_mis_scorecard).",
+        "Take the newest scorecard record (latest date; if two share a date, the highest record number) and show its indicator.",
+        "Newest record: " + (string.IsNullOrEmpty(Model.Data.LatestScorecardFy) ? "n/a" : Model.Data.LatestScorecardFy) + "\nIndicator value: " + (Model.Data.LatestScorecardIndicator?.ToString("0") ?? "none"),
+        "Green: 90 or more\nAmber: 75 to 89\nRed: below 75\nGrey: no scorecard rows"),
+    };
+}
+@*
+    Main dashboard. KPI TILEs across the top, then charts
+    (projects, monthly trend, top threats) and reference tables.
+    All values come from the imported workbook via MainModel.Data.
+*@
+
+<div class="kd-head">
+    <div>
+        <div class="kd-eyebrow">Management Information System · @Model.Data.FiscalYear</div>
+        <h1 class="kd-title">Dashboard</h1>
+    </div>
+    <div class="kd-head-actions" id="dashHeaderActions">
+        @* form: dashFyForm *@
+        <form method="get" class="pb-fy-form" id="dashFyForm">
+            <label class="pb-fy-label">Fiscal year</label>
+            @* dropdown: fy field *@
+            <select name="fy" onchange="this.form.submit()" class="pb-fy-select">
+                @foreach (var fy in Model.Data.AvailableFiscalYears)
+                {
+                    <option value="@fy" selected="@(fy == Model.Data.FiscalYear)">@fy</option>
+                }
+            </select>
+        </form>
+        @* link *@
+        <a asp-page="/DashboardWidget/Builder" asp-route-pageKey="Dashboard"
+           class="presentation-edit kd-btn kd-btn-accent" id="dashAddVisualBtn">+ Add visual</a>
+    </div>
+</div>
+
+<!-- KPI TILE strip -->
+<div class="pb-TILEs">
+    @foreach (var t in TILEs)
+    {
+        <div class="pb-TILE @t.Status.TileClass()" id="TILE-@StatCardViewModel.Slug(t.Cap)" data-card-status="@t.Status.Key()" data-xf-value="@t.Cap"
+             data-tile-source="@t.Source" data-tile-formula="@t.Formula" data-tile-calc="@t.Calc" data-tile-rule="@t.Rule">
+            <span class="pb-TILE-orb" aria-hidden="true"></span>
+            <div class="pb-TILE-head">
+                <div class="pb-TILE-cap" title="@t.Cap">@t.Cap</div>
+                <span class="pb-TILE-flag" title="@t.Status.Text()">@t.Status.Text()</span>
+            </div>
+            <div class="pb-TILE-body">
+                <div class="pb-TILE-val">@t.Val</div>
+                @if (!string.IsNullOrWhiteSpace(t.Note))
+                {
+                    <div class="pb-TILE-note">@t.Note</div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@* <div class="pb-body">
+    <main class="dash-widget-grid pb-main"> *@
+
+<!-- Charts row -->
+<div class="pb-chart-row">
+    <section class="kd-panel dash-widget" data-widget-id="main-proj-status" id="panel-main-proj-status">
+        <div class="kd-panel-head"><button type="button" data-expand-widget="panel-main-proj-status" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h3>Projects by status</h3></div>
+        <div class="pb-chart"><canvas id="pbProjects"></canvas></div>
+    </section>
+    <section class="kd-panel dash-widget" data-widget-id="main-trend" id="panel-main-trend">
+        <div class="kd-panel-head"><button type="button" data-expand-widget="panel-main-trend" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h3>Monthly achievement trend</h3></div>
+        <div class="pb-chart"><canvas id="pbTrend"></canvas></div>
+    </section>
+    <section class="kd-panel dash-widget" data-widget-id="main-threats" id="panel-main-threats">
+        <div class="kd-panel-head"><button type="button" data-expand-widget="panel-main-threats" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h3>Top security threats</h3></div>
+        <div class="pb-chart"><canvas id="pbThreats"></canvas></div>
+    </section>
+</div>
+
+<!-- Tables row -->
+<div class="pb-table-row">
+    <section class="kd-panel dash-widget" data-widget-id="main-group-perf" id="panel-main-group-perf">
+        <div class="kd-panel-head">
+            <button type="button" data-expand-widget="panel-main-group-perf" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>Performance by group</h2>
+            <span class="kd-panel-note">@Model.Data.GroupPerformance.Count groups</span>
+        </div>
+        <div class="kd-table-wrap">
+            <table class="kd-table">
+                <thead><tr><th>Group</th><th>Items</th><th>Average</th></tr></thead>
+                <tbody>
+                    @foreach (var g in Model.Data.GroupPerformance)
+                    {
+                        <tr>
+                            <td title="@g.Group">@g.Group</td>
+                            <td>@g.ItemCount</td>
+                            <td>@g.AveragePct.ToString("0.0")%</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="kd-panel dash-widget" data-widget-id="main-kpi-catalog" id="panel-main-kpi-catalog">
+        <div class="kd-panel-head">
+            <button type="button" data-expand-widget="panel-main-kpi-catalog" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>KPI master catalog</h2>
+            <span class="kd-panel-note">@Model.Data.TotalWeightagePct.ToString("0.#")% weighted</span>
+        </div>
+        <div class="kd-table-wrap">
+            <table class="kd-table">
+                <thead><tr><th>KPI</th><th>Priority</th><th>Weight</th><th>Mark</th><th>Score</th></tr></thead>
+                <tbody>
+                    @foreach (var k in Model.Data.KpiCatalog)
+                    {
+                        <tr>
+                            <td title="@k.KpiName">@k.KpiName</td>
+                            <td>@k.CriticalityPriority</td>
+                            <td>@((k.WeightagePct ?? 0).ToString("0%"))</td>
+                            <td>@(k.LatestMark?.ToString("0") ?? "-")</td>
+                            <td>@(k.LatestTotalScore?.ToString("0.00") ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="pb-table-row">
+    <section class="kd-panel dash-widget" data-widget-id="main-highlights" id="panel-main-highlights">
+        <div class="kd-panel-head"><button type="button" data-expand-widget="panel-main-highlights" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>Recent highlights</h2></div>
+        <div class="kd-table-wrap">
+            <table class="kd-table">
+                <thead><tr><th>Highlight</th><th>Group</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var h in Model.Data.RecentHighlights)
+                    {
+                        <tr>
+                            <td title="@h.Highlight">@h.Highlight</td>
+                            <td title="@h.Group">@h.Group</td>
+                            <td>@h.Status</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="kd-panel dash-widget" data-widget-id="main-kaizen" id="panel-main-kaizen">
+        <div class="kd-panel-head"><button type="button" data-expand-widget="panel-main-kaizen" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>Recent kaizen</h2></div>
+        <div class="kd-table-wrap">
+            <table class="kd-table">
+                <thead><tr><th>No</th><th>Description</th><th>PIC</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var k in Model.Data.RecentKaizens)
+                    {
+                        <tr>
+                            <td>@k.KaizenNo</td>
+                            <td title="@k.Description">@k.Description</td>
+                            <td>@k.Pic</td>
+                            <td>@k.Status</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+@*The Filter card Section*@
+
+@*     </main>
+
+    <aside class="pb-rail">
+        <div class="pb-rail-head">Filters</div>
+        <div class="pb-rail-note">Applies to every table on this page.</div>
+        <div id="rptGlobalFilters" class="pb-rail-body">
+            <p class="rpt-gf-empty">Loading filters…</p>
+        </div>
+
+        <div class="pb-rail-head" style="margin-top:.9rem;">Helpdesk</div>
+        <div class="pb-mini">
+            <div><span>Open</span><b>@Model.Data.Helpdesk.OpenTickets</b></div>
+            <div><span>Resolved</span><b>@Model.Data.Helpdesk.ResolvedTickets</b></div>
+            <div><span>Avg days</span><b>@(Model.Data.Helpdesk.AverageResolutionDays?.ToString("0.0") ?? "-")</b></div>
+        </div>
+
+        <div class="pb-rail-head" style="margin-top:.9rem;">Latest scorecard</div>
+        <div class="pb-mini">
+            <div><span>@Model.Data.LatestScorecardFy</span><b>@(Model.Data.LatestScorecardIndicator?.ToString("0") ?? "-")</b></div>
+            <div><span>Findings</span><b>@(Model.Data.LatestScorecardFinding?.ToString("0") ?? "-")</b></div>
+        </div>
+    </aside>
+</div> *@
+
+@* User-built cards, charts and tables for this page. MainModel.OnGetAsync
+   has always loaded these (AddCustomWidgetsAsync(..., "Dashboard")) and the
+   visual builder has always offered "Main Dashboard" as a target, but the
+   page never rendered them - so anything created here was saved and never
+   seen. *@
+<partial name="_SelfServiceAnalytics" model="Model.Data.CustomWidgets" />
+
+@section Scripts {
+    <script>
+        (function () {
+            if (typeof Chart === 'undefined') return;
+            var P = ['#4f46e5', '#0891b2', '#7c3aed', '#059669', '#d97706', '#db2777', '#0f766e', '#be123c'];
+
+            var mk = function (id, cfg) {
+                var el = document.getElementById(id);
+                if (!el) return;
+                new Chart(el, cfg);
+            };
+            var base = {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, boxHeight: 11, font: { size: 13 }, usePointStyle: true } } }
+            };
+            var axes = {
+                x: { grid: { display: false }, ticks: { font: { size: 12 }, maxTicksLimit: 8, maxRotation: 40 } },
+                y: { border: { display: false }, grid: { color: '#eef2f7' }, ticks: { font: { size: 11 } } }
+            };
+
+            var status = @Html.Raw(JsonSerializer.Serialize(Model.Data.ProjectStatusBreakdown.Select(x => new { x.Status, x.Count })));
+            mk('pbProjects', {
+                type: 'doughnut',
+                data: {
+                    labels: status.map(function (s) { return s.Status; }),
+                    datasets: [{
+                        data: status.map(function (s) { return s.Count; }),
+                        backgroundColor: status.map(function (_, i) { return P[i % P.length]; }), borderWidth: 8
+                    }]
+                },
+                options: Object.assign({}, base, { cutout: '70%' })
+            });
+
+            var trend = @Html.Raw(JsonSerializer.Serialize(Model.Data.MonthlyTrend.Select(x => new { x.Label, x.AveragePct })));
+            mk('pbTrend', {
+                type: 'line',
+                data: {
+                    labels: trend.map(function (t) { return t.Label; }),
+                    datasets: [{
+                        label: 'Average %', data: trend.map(function (t) { return t.AveragePct; }),
+                        borderColor: P[0], backgroundColor: 'rgba(79,70,229,.12)', fill: true, tension: .35, borderWidth: 2, pointRadius: 3
+                    }]
+                },
+                options: Object.assign({}, base, { scales: axes })
+            });
+
+            var threats = @Html.Raw(JsonSerializer.Serialize(Model.Data.TopThreats.Select(x => new { x.Threat, x.Points })));
+            mk('pbThreats', {
+                type: 'bar',
+                data: {
+                    labels: threats.map(function (t) { return t.Threat; }),
+                    datasets: [{
+                        label: 'Points', data: threats.map(function (t) { return t.Points; }),
+                        backgroundColor: threats.map(function (_, i) { return P[i % P.length]; }), borderRadius: 4
+                    }]
+                },
+                options: Object.assign({}, base, { indexAxis: 'y', plugins: { legend: { display: false } }, scales: axes })
+            });
+        })();
+    </script>
+}

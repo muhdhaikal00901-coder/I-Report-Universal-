@@ -1,0 +1,20 @@
+/* ==========================================================================
+   Log tables (Pages/Log/Index.cshtml)
+   The global rules above force every table cell to wrap (even mid-word), which
+   squeezes short columns like User/Duration into "ad / min". Opt these tables
+   out: compact columns stay on ONE line; only the long text column
+   (.log-wrap) wraps. Higher specificity than "main table td", so it wins.
+   ========================================================================== */
+main table.log-table th,
+main table.log-table td {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+}
+
+    main table.log-table th.log-wrap,
+    main table.log-table td.log-wrap {
+        white-space: normal !important;
+        min-width: 22rem;
+        overflow-wrap: anywhere !important; /* still breaks very long file names */
+    }

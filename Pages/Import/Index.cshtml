@@ -1,0 +1,191 @@
+@page "{handler?}"
+@model MIS.KPI.Pages.Import.IndexModel
+@{
+    ViewData["Title"] = "Import Data";
+}
+@*
+    Import Data admin. Upload/preview an Excel workbook, clear data,
+    import from folder, sync SharePoint, delete custom tables.
+*@
+<div class="mb-6">
+    <h1 class="text-3xl font-black">Import Data</h1>
+    <p class="mt-1 text-slate-500">Import the FY26/27 workbook, preserve unknown sheets, or sync the configured SharePoint workbook.</p>
+</div>
+<div class="grid gap-6 lg:grid-cols-2">
+    <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h2 class="text-xl font-black">Excel upload</h2>
+        <p class="mt-1 text-sm text-slate-500">Every worksheet is first preserved as a complete raw Excel sheet. Known MIS sheets are additionally mapped into typed SQL tables for KPI calculations.</p>
+        @* form: Upload action *@
+        <form asp-page="/Import/Index" asp-page-handler="Upload" method="post" enctype="multipart/form-data" class="mt-6 space-y-4" id="uploadForm" data-preview-url="@Url.Page("/Import/Index", "PreviewFile")" data-transform-url="@Url.Page("/Import/Transform")">
+            @Html.AntiForgeryToken()
+            <input type="file" name="uploadFile" id="uploadFileInput" accept=".xlsx,.xlsm" required class="w-full rounded-xl border border-slate-300 bg-white p-3" />
+            <div id="importSelectionFields"></div>
+            @* button: Import workbook *@
+            <button type="submit" id="uploadSubmitBtn" class="rounded-xl bg-teal-700 px-5 py-3 font-bold text-white disabled:opacity-60">Import workbook</button>
+            <p class="text-xs text-slate-400">You'll get a preview of every sheet - pick which ones to import before anything is saved.</p>
+        </form>
+        @* form: ImportFromStorage action *@
+        <form asp-page="/Import/Index" asp-page-handler="ImportFromStorage" method="post" class="mt-3">
+            @Html.AntiForgeryToken()
+            @* button *@
+            <button class="rounded-xl bg-slate-900 px-5 py-3 font-bold text-white">
+                Import latest from storage
+            </button>
+            @* link: Download template *@
+            <a asp-page="/Import/Index" asp-page-handler="Template" class="ml-2 rounded-xl bg-slate-100 px-5 py-3 font-bold text-slate-700">Download template</a>
+        </form>
+        @if (!string.IsNullOrWhiteSpace(Model.Data.Message))
+        {
+            <div class="mt-5 rounded-xl @(Model.Data.IsError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700") p-4 text-sm">@Model.Data.Message</div>
+        }
+    </div>
+    <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h2 class="text-xl font-black">Sync from SharePoint or OneDrive</h2>
+        <p class="mt-1 text-sm text-slate-500">
+            Paste a link. That is the whole setup &mdash; no tenant ID, no app registration,
+            nothing to ask IT for.
+        </p>
+
+        @*
+            The three steps are on the page rather than in the manual because
+            this is the one place somebody is standing when they need them, and
+            because getting the sharing setting right is the only thing that
+            makes the difference between this working and not.
+        *@
+        <ol class="mt-4 space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+            <li><b>1.</b> Open the workbook in SharePoint or OneDrive and press <b>Share</b>.</li>
+            <li><b>2.</b> Change the audience to <b>&ldquo;Anyone with the link&rdquo;</b> and leave the permission on <b>Can view</b>.</li>
+            <li><b>3.</b> Press <b>Copy link</b>, paste it below, and press Sync.</li>
+        </ol>
+
+        <div class="mt-4 space-y-1 rounded-xl bg-slate-50 p-4 text-sm">
+            <div>
+                Status:
+                @if (Model.SavedLinks.Count > 0)
+                {
+                    <b class="text-emerald-700">Ready &mdash; @Model.SavedLinks.Count link(s) saved, no sign-in needed</b>
+                }
+                else
+                {
+                    <b class="text-slate-600">No link yet</b>
+                }
+            </div>
+            <div>
+                Auto-sync: <b>@(Model.Data.AutoSyncMinutes > 0 ? $"every {Model.Data.AutoSyncMinutes} min" : "Off")</b>
+                @if (Model.Data.AutoSyncMinutes > 0 && Model.Data.NextAutoSyncUtc is DateTime nextRun)
+                {
+                    <span class="text-slate-500">(next check about @nextRun.ToLocalTime().ToString("dd MMM yyyy HH:mm"))</span>
+                }
+            </div>
+            @if (Model.Data.LastSyncUtc is DateTime lastSync)
+            {
+                <div>Last check: <b>@lastSync.ToLocalTime().ToString("dd MMM yyyy HH:mm")</b></div>
+                <div class="@(Model.Data.LastSyncFailed ? "text-red-700" : "text-emerald-700")">@Model.Data.LastSyncMessage</div>
+            }
+            else
+            {
+                <div class="text-slate-500">No sync has run since the app started.</div>
+            }
+        </div>
+        @* form: SyncSharePoint action *@
+        <form asp-page="/Import/Index" asp-page-handler="SyncSharePoint" method="post" class="mt-4 space-y-3">
+            @Html.AntiForgeryToken()
+            <label for="sharePointLinkInput" class="block text-sm font-bold text-slate-700">Paste the link</label>
+            <input type="url" name="sharePointLink" id="sharePointLinkInput" value="@Model.LastPastedLink"
+                   placeholder="Paste your SharePoint Excel link here (https://...)"
+                   autocomplete="off" spellcheck="false"
+                   class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200" />
+            <p class="text-xs text-slate-400">
+                Saved in SQL, so it survives a restart and the scheduled sync uses it too.
+                Leave the box empty and press Sync to re-import the links already saved.
+            </p>
+            @* button + link: same style as the Excel upload buttons *@
+            <div>
+                <button class="rounded-xl bg-slate-900 px-5 py-3 font-bold text-white">
+                    Sync SharePoint workbook
+                </button>
+                @* link: Download sync template *@
+                <a asp-page="/Templates/Index" asp-page-handler="Sync" class="ml-2 rounded-xl bg-slate-100 px-5 py-3 font-bold text-slate-700">Download template</a>
+            </div>
+        </form>
+        @if (Model.SavedLinks.Count > 0)
+        {
+            @* Every saved link, not only the latest. A second workbook used to
+               sync invisibly - imported on every run with nothing on screen to
+               say so, and no way to remove it. *@
+            <div class="mt-4">
+                <div class="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">Saved links</div>
+                <ul class="space-y-2">
+                    @foreach (var link in Model.SavedLinks)
+                    {
+                        <li class="flex items-center gap-2 rounded-xl bg-slate-50 p-2.5">
+                            <span class="min-w-0 flex-1 truncate font-mono text-xs text-slate-600" title="@link">@link</span>
+                            @* form: remove this one link *@
+                            <form asp-page="/Import/Index" asp-page-handler="RemoveSharePointLink" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="sharePointLink" value="@link" />
+                                @* button: remove *@
+                                <button class="shrink-0 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
+                                        onclick="return confirm('Remove this saved link? Data already imported stays.');">
+                                    Remove
+                                </button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <details class="mt-4 text-xs text-slate-500">
+            <summary class="cursor-pointer font-bold text-slate-600">If a link will not open</summary>
+            <p class="mt-2">
+                Almost always the sharing audience: a link set to &ldquo;People in your organisation&rdquo;
+                needs a sign-in, so re-share it as &ldquo;Anyone with the link&rdquo; and paste the new one.
+                If company policy forbids that, an administrator can fill in the
+                <code>SharePoint</code> credentials in <code>appsettings.json</code> as a fallback &mdash;
+                but try re-sharing first. It takes ten seconds and needs nobody's permission.
+            </p>
+        </details>
+    </div>
+</div>
+<div class="mt-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    <div class="flex items-center justify-between gap-4">
+        <h2 class="text-xl font-black">Imported workbook sheets</h2>
+        @if (Model.CanDeleteData)
+        {
+        <div class="presentation-edit flex items-center gap-2">
+            @* button: openDeleteNavigatorBtn *@
+            <button type="button" id="openDeleteNavigatorBtn"
+                    data-preview-url="@Url.Page("/Import/Index", "PreviewExistingData")"
+                    data-delete-url="@Url.Page("/Import/Index", "DeleteSelected")"
+                    class="rounded-xl border border-red-600 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-60">
+                Delete data
+            </button>
+            @* form: ClearData action *@
+            <form asp-page="/Import/Index" asp-page-handler="ClearData" method="post" onsubmit="return confirm('Delete ALL imported MIS and custom data?');">
+                @Html.AntiForgeryToken()
+                @* button *@
+                <button class="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white">
+                    Delete all imported data
+                </button>
+            </form>
+        </div>
+        }
+    </div>
+    <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        @foreach (var x in Model.Data.CustomTables)
+        {
+            @* link *@
+            <a asp-page="/CustomData/Details" asp-route-table="@x.TableName" class="rounded-xl border p-4 hover:border-teal-500">
+                <div class="font-bold">@x.SheetName</div>
+                <div class="mt-1 text-xs text-slate-500">@x.RowCount rows</div>
+            </a>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/import/import-transform-storage.js"></script>
+    <script src="~/js/import/import-navigator.js"></script>
+    <script src="~/js/import/delete-navigator.js"></script>
+}

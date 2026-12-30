@@ -1,0 +1,266 @@
+/* ============================================================
+           RESPONSIVE FIT LAYER - keep last in this block so it wins.
+           Everything on every page scales to the width actually available
+           instead of running off the right edge. Same design, just fluid.
+           ============================================================ */
+
+/* 1. Containers may shrink below their content's natural width.
+              Grid/flex children default to min-width:auto, which lets a wide
+              table or chart push its parent wider than the screen. */
+.page-wrap, .kd-grid, .kd-main, .kd-rail, .pb-main, .pb-body,
+.pb-chart-row, .pb-table-row, .kd-chart-row, .dash-widget-grid,
+.kd-main > *, .pb-main > *, .dash-widget-grid > *,
+.pb-chart-row > *, .pb-table-row > *, .kd-chart-row > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Multiple visuals per row, everywhere.
+
+   .kd-main used to be a single column, so every direct child took a whole
+   row no matter how narrow it was. The only places two charts could sit
+   side by side were .kd-chart-row / .pb-chart-row, which already used the
+   auto-fit pattern below - which is why one band on the Cybersecurity page
+   behaved differently from the rest of the system.
+
+   auto-fit + minmax means the browser fits as many columns as the width
+   allows and falls back to one column on a narrow screen, so nothing needs
+   a per-page breakpoint. --visual-min is the knob: raise it for fewer,
+   wider visuals per row, lower it for more. */
+.kd-main,
+.pb-main,
+.dash-widget-grid {
+    grid-template-columns: repeat(auto-fit, minmax(var(--visual-min, 340px), 1fr));
+    align-items: start;
+}
+
+    /* Fixed default height, so a row of visuals lines up instead of each one
+   being as tall as its own content. The layout editor's resize handle
+   overrides this per element and stamps data-elem-adjusted="1", which is
+   why that attribute wins here - "fixed first, unless we make it bigger". */
+    .kd-main > .kd-panel,
+    .pb-main > .kd-panel,
+    .dash-widget-grid > .dash-widget,
+    .dash-widget-grid > .kd-panel {
+        height: var(--visual-height, 360px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+        .kd-main > .kd-panel > .kd-panel-head,
+        .pb-main > .kd-panel > .kd-panel-head,
+        .dash-widget-grid > .kd-panel > .kd-panel-head {
+            flex: 0 0 auto;
+        }
+
+        .kd-main > .kd-panel > :not(.kd-panel-head),
+        .pb-main > .kd-panel > :not(.kd-panel-head),
+        .dash-widget-grid > .kd-panel > :not(.kd-panel-head) {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+        }
+
+    /* An element the user has resized keeps the size they gave it. */
+    .kd-main > [data-elem-adjusted="1"],
+    .pb-main > [data-elem-adjusted="1"],
+    .dash-widget-grid > [data-elem-adjusted="1"] {
+        height: auto;
+    }
+
+    /* Things that are not visuals and read badly at half width: the row of
+   stat tiles, the chart rows that do their own auto-fit, the self-service
+   section, and any raw data table. These keep the full row. */
+    .kd-main > .pb-TILEs,
+    .kd-main > .kd-chart-row,
+    .kd-main > .pb-chart-row,
+    .kd-main > .pb-table-row,
+    .kd-main > .xf-bar,
+    .kd-main > section,
+    .pb-main > .pb-TILEs,
+    .pb-main > .pb-chart-row,
+    .pb-main > .pb-table-row,
+    .pb-main > section {
+        grid-column: 1 / -1;
+        height: auto;
+    }
+
+.kd-grid {
+    grid-template-columns: clamp(180px, 14vw, 232px) minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+    .kd-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* 2. Card sizes saved by "Edit" are fixed pixel widths from
+              whatever screen they were saved on. Cap them at the space that
+              exists now - this was what cut the tables and charts off. */
+.dash-widget, .dash-widget-active, .kd-panel {
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+body.layout-edit-mode .dash-widget-active {
+    min-width: 0 !important;
+}
+
+/* 3. TABLES - scroll sideways instead of squeezing.
+              A table keeps the natural width of its columns (text wraps at
+              spaces only, never in the middle of a word). When the columns
+              need more room than the card has, the table overflows and the
+              box around it scrolls horizontally. This applies to EVERY table
+              in <main>: built-in pages, tables JavaScript draws later
+              (imports, DataFlow, widgets, report editor) and any table an
+              admin or user creates. */
+main table {
+    width: 100% !important;
+    max-width: 100%;
+}
+
+    main table th, main table td {
+        overflow-wrap: normal;
+        word-break: normal;
+        max-width: none !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        line-height: 1.35 !important;
+    }
+
+    /* Wrap at spaces by default. Deliberately NOT !important, so a
+       "whitespace-nowrap" utility or a component rule can still keep a
+       column on one line. */
+    main table td {
+        white-space: normal;
+    }
+
+main .kd-table td {
+    white-space: normal;
+}
+
+/* SAFETY NET: whatever box directly holds a table scrolls sideways rather
+   than clipping the table. Specificity is low on purpose, so any class that
+   sets its own overflow (overflow-auto, kd-table-wrap, ...) still wins. */
+main :has(> table) {
+    overflow-x: auto;
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* A flex/grid item that contains a table must be allowed to shrink below the
+   table's width, otherwise a wide table stretches the whole layout (and the
+   page-level overflow-x:hidden then hides it instead of the table scrolling). */
+main :is(.grid, .flex, .pb-table-row) > :has(table),
+main .overflow-auto, main .overflow-x-auto, main .kd-table-wrap {
+    min-width: 0;
+}
+
+main table, main table th, main table td {
+    font-size: clamp(10.5px, .72vw, 13.5px) !important;
+}
+
+main .kd-table td {
+    font-size: clamp(10px, .68vw, 11.5px) !important;
+}
+
+main .kd-table thead th {
+    font-size: clamp(9px, .6vw, 10px) !important;
+}
+
+.kd-table-wrap, .overflow-x-auto, .overflow-auto {
+    max-width: 100%;
+}
+
+/* 4. Charts, images and media never exceed their box. Chart.js
+              redraws itself to the new container size automatically. */
+main canvas {
+    max-width: 100% !important;
+}
+
+main img, main video, main iframe {
+    max-width: 100%;
+    height: auto;
+}
+
+main svg {
+    max-width: 100%;
+}
+
+.pb-chart, .kd-chart-cell, .js-chart-frame {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* 5. Fluid type: sizes scale with the screen between a readable
+              minimum and the original design size. line-height stays above
+              1.1 so wrapped lines never sit on top of each other. */
+h1, .kd-title, .text-3xl.font-black, .text-2xl.font-black {
+    font-size: clamp(20px, 1.8vw, 30px) !important;
+}
+
+h2, .text-xl.font-black {
+    font-size: clamp(15px, 1.3vw, 22px) !important;
+}
+
+.kd-panel-head h2 {
+    font-size: clamp(11.5px, .8vw, 13px) !important;
+    white-space: normal !important;
+}
+
+h3 {
+    font-size: clamp(12.5px, .9vw, 15px) !important;
+}
+
+.pb-TILE-val {
+    font-size: clamp(20px, 2vw, 32px) !important;
+    line-height: 1.1 !important;
+}
+
+.pb-TILE-cap {
+    font-size: clamp(11px, .8vw, 13px) !important;
+}
+
+.pb-TILE-note {
+    font-size: clamp(11px, .9vw, 15px) !important;
+}
+
+.kd-stat-value {
+    font-size: clamp(20px, 1.8vw, 30px) !important;
+    line-height: 1.15 !important;
+}
+
+.kd-stat-value-sm {
+    font-size: clamp(15px, 1.3vw, 21px) !important;
+}
+
+.kd-stat-label {
+    font-size: clamp(9.5px, .7vw, 10.5px) !important;
+}
+
+.rpt-hero-value .num {
+    font-size: clamp(24px, 2.4vw, 40px) !important;
+}
+
+.rpt-hero-row .num {
+    font-size: clamp(18px, 1.7vw, 28px) !important;
+}
+
+.kpi-number {
+    font-size: clamp(20px, 2vw, 32px) !important;
+}
+
+/* 6. Header rows and toolbars wrap onto a second line instead of
+              pushing buttons off screen. */
+.kd-head, .kd-head-actions, .kd-panel-head, .rpt-fx-bar, .rpt-fx-actions, .section-title {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+/* A collapsed table keeps its own height instead of the visual height above. */
+.dash-widget-grid .dash-widget:has(.rpt-fx-collapsed):not([style*="height"]) {
+    height: auto;
+    min-height: 0;
+}

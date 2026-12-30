@@ -1,0 +1,237 @@
+/* ============================================================
+           Report analytics layer (report-analytics.js): slicers,
+           filtering, sorting, data bars, export. Visual language is
+           deliberately our own - teal/slate pills on a flat rail,
+           rather than the card-and-shadow look common to other BI tools.
+           ============================================================ */
+.rpt-fx-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .6rem .85rem;
+    background: theme('colors.slate.50');
+    border-bottom: 2px solid theme('colors.teal.700');
+    position: sticky;
+    top: 0;
+    z-index: 12;
+}
+
+.rpt-fx-slicers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+
+.rpt-fx-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem;
+}
+
+.rpt-fx-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: theme('colors.slate.500');
+    margin-right: .15rem;
+}
+/* Slicers render as dropdowns - a row of chips per column wrapped
+           onto several lines and pushed the table off screen. */
+.rpt-fx-dd {
+    position: relative;
+}
+
+.rpt-fx-dd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    padding: .38rem .55rem;
+    border-radius: 6px;
+    border: 1px solid theme('colors.slate.300');
+    background: theme('colors.white');
+    color: theme('colors.slate.700');
+    cursor: pointer;
+    white-space: nowrap;
+    max-width: 230px;
+}
+
+    .rpt-fx-dd-btn:hover {
+        border-color: theme('colors.teal.700');
+        color: theme('colors.teal.700');
+    }
+
+.rpt-fx-dd-btn-on {
+    border-color: theme('colors.teal.700');
+    background: theme('colors.teal.50');
+    color: theme('colors.teal.700');
+}
+
+.rpt-fx-dd-cap {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+}
+
+.rpt-fx-dd-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: theme('colors.slate.200');
+    color: theme('colors.slate.500');
+}
+
+.rpt-fx-dd-badge-on {
+    background: theme('colors.teal.700');
+    color: theme('colors.white');
+}
+
+.rpt-fx-dd-arrow {
+    font-size: 9px;
+    color: theme('colors.slate.400');
+}
+
+.rpt-fx-dd-panel {
+    display: none;
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 190px;
+    max-width: 300px;
+    max-height: 260px;
+    overflow-y: auto;
+    background: theme('colors.white');
+    border: 1px solid theme('colors.slate.300');
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.14);
+    padding: .25rem;
+}
+
+.rpt-fx-dd-open .rpt-fx-dd-panel {
+    display: block;
+}
+
+.rpt-fx-dd-opt, .rpt-fx-dd-all {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    font-size: 11.5px;
+    color: theme('colors.slate.700');
+    padding: .3rem .45rem;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+    .rpt-fx-dd-opt:hover, .rpt-fx-dd-all:hover {
+        background: theme('colors.teal.50');
+    }
+
+    .rpt-fx-dd-opt span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .rpt-fx-dd-opt input {
+        accent-color: theme('colors.teal.700');
+        cursor: pointer;
+    }
+
+.rpt-fx-dd-all {
+    font-weight: 600;
+    color: theme('colors.teal.700');
+    border-bottom: 1px solid #eef2f7;
+    border-radius: 5px 5px 0 0;
+    margin-bottom: .15rem;
+}
+
+.rpt-fx-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.rpt-fx-count {
+    font-size: 11.5px;
+    color: theme('colors.slate.500');
+    white-space: nowrap;
+}
+
+.rpt-fx-count-active {
+    color: theme('colors.teal.700');
+    font-weight: 600;
+}
+
+.rpt-fx-search {
+    font-size: 12px;
+    padding: .32rem .6rem;
+    width: 150px;
+    border: 1px solid theme('colors.slate.300');
+    border-radius: 6px;
+    background: theme('colors.white');
+}
+
+    .rpt-fx-search:focus {
+        outline: none;
+        border-color: theme('colors.teal.700');
+    }
+
+.rpt-fx-btn {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: .34rem .7rem;
+    border: 1px solid theme('colors.slate.300');
+    border-radius: 6px;
+    background: theme('colors.white');
+    color: theme('colors.slate.700');
+    cursor: pointer;
+}
+
+    .rpt-fx-btn:hover {
+        border-color: theme('colors.teal.700');
+        color: theme('colors.teal.700');
+    }
+
+.rpt-fx-btn-primary {
+    background: theme('colors.slate.900');
+    border-color: theme('colors.slate.900');
+    color: theme('colors.white');
+}
+
+    .rpt-fx-btn-primary:hover {
+        background: theme('colors.teal.700');
+        border-color: theme('colors.teal.700');
+        color: theme('colors.white');
+    }
+
+.rpt-fx-sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+    .rpt-fx-sortable:hover {
+        color: theme('colors.teal.700');
+    }
+
+    .rpt-fx-sortable[data-sort="asc"]::after {
+        content: " \2191";
+        color: theme('colors.teal.700');
+        font-weight: 700;
+    }
+
+    .rpt-fx-sortable[data-sort="desc"]::after {
+        content: " \2193";
+        color: theme('colors.teal.700');
+        font-weight: 700;
+    }

@@ -1,0 +1,36 @@
+@page
+@model MIS.KPI.Pages.DataLineage.IndexModel
+@{
+    ViewData["Title"] = "Data Lineage";
+}
+@*
+    Data Lineage. Shows where each dataset comes from.
+*@
+<div class="mb-6">
+    <h1 class="text-3xl font-black">Data Lineage</h1>
+    <p class="mt-1 text-slate-500">The same end-to-end flow used by the previous dashboard: source → import → database → dashboard.</p>
+</div>
+<div class="grid gap-4 md:grid-cols-3">
+    @foreach (var node in Model.Data.Nodes)
+    {
+        <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <div class="text-xs font-bold uppercase tracking-widest text-teal-700">@node.Type</div>
+            <div class="mt-2 font-black">@node.Label</div>
+            <div class="mt-2 text-xs text-slate-500">
+                Status: @node.Status
+            </div>
+        </div>
+    }
+</div>
+<div class="mt-6 rounded-2xl bg-slate-950 p-6 text-white">
+    <h2 class="text-xl font-black">Flow</h2>
+    <div class="mt-5 flex flex-wrap items-center gap-3 text-sm font-bold">
+        <span class="rounded-xl bg-white/10 px-4 py-3">Excel / SharePoint</span>
+        <span>→</span>
+        <span class="rounded-xl bg-white/10 px-4 py-3">Import Services</span>
+        <span>→</span>
+        <span class="rounded-xl bg-white/10 px-4 py-3">SQL Server</span>
+        <span>→</span>
+        <span class="rounded-xl bg-teal-600 px-4 py-3">MIS KPI Dashboard</span>
+    </div>
+</div>

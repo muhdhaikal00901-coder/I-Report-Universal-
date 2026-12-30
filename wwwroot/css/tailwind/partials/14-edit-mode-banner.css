@@ -1,0 +1,107 @@
+/* ============================================================
+   edit-mode-banner.js - the page must look different in edit mode.
+   ============================================================ */
+
+/* A tint across the whole page. Deliberately the most obvious cue here: a
+   banner can be scrolled past, a background cannot, and the failure being
+   prevented is someone presenting to a room without realising every card is
+   draggable. */
+body.em-on {
+    background: theme('colors.amber.50');
+}
+
+    body.em-on main,
+    body.em-on .kd-main {
+        outline: 2px dashed rgba(217, 119, 6, .35);
+        outline-offset: 8px;
+    }
+
+.em-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    z-index: 65;
+    display: none;
+    align-items: center;
+    gap: .85rem;
+    transform: translateX(-50%);
+    padding: .6rem 1rem;
+    border-radius: 999px;
+    background: theme('colors.slate.900');
+    color: theme('colors.white');
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .35);
+}
+
+    .em-bar.em-bar-on {
+        display: flex;
+    }
+
+.em-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: theme('colors.amber.500');
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, .25);
+}
+
+.em-text {
+    font-weight: 800;
+}
+
+.em-note,
+.em-count {
+    font-weight: 500;
+    color: theme('colors.slate.300');
+}
+
+.em-count {
+    padding-left: .85rem;
+    border-left: 1px solid rgba(255, 255, 255, .18);
+}
+
+.em-reset {
+    padding: .35rem .8rem;
+    border: 1px solid rgba(255, 255, 255, .3);
+    border-radius: 999px;
+    background: transparent;
+    color: theme('colors.white');
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+    .em-reset:hover {
+        background: theme('colors.rose.600');
+        border-color: theme('colors.rose.600');
+    }
+
+/* The cross-filter chip sits bottom-centre too; lift it clear so the two do
+   not stack on top of each other while editing. */
+body.em-on .xf-bar {
+    margin-bottom: 3.5rem;
+}
+
+/* Narrow screens: the pill would run off both edges. */
+@media (max-width: 720px) {
+    .em-bar {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        transform: none;
+        flex-wrap: wrap;
+        border-radius: 14px;
+    }
+
+    .em-count {
+        padding-left: 0;
+        border-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .em-dot {
+        box-shadow: none;
+    }
+}

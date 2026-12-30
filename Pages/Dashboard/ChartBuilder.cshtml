@@ -1,0 +1,400 @@
+@page
+@model MIS.KPI.Pages.Dashboard.ChartBuilderModel
+@{
+    ViewData["Title"] = "Chart Builder";
+}
+@*
+    Saved-chart builder. Pick a dataset and build/save charts;
+    list of saved charts with delete.
+*@
+<div class="mb-6">
+    <h1 class="text-3xl font-black">Build Your Own Chart</h1>
+    <p class="mt-1 text-slate-500">Choose any known or dynamically imported dataset and build a chart from its fields.</p>
+</div>
+@* data-no-expand: this page is an editor, not a view. Its canvas is a
+   live preview being configured, and layout.js would otherwise add an
+   expand button that opens a modal hiding the very controls in use. *@
+<div class="grid gap-6 lg:grid-cols-[360px_1fr]" data-no-expand>
+    <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        @* form: Save action *@
+        <form id="chartForm" asp-controller="SavedChart" asp-action="Save" method="post" class="space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="pageKey" value="@Model.Data.PageKey" />
+            <div>
+                <label class="mb-1 block text-sm font-bold">Title</label>
+                <input name="title" value="My Chart" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-bold">1. Database (Excel file)</label>
+                @* dropdown: database *@
+                <select id="database" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                    <option value="">Select Excel file...</option>
+                </select>
+                <p class="mt-1 text-xs text-slate-400">The Excel workbook is the database.</p>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-bold">2. Dataset (Excel sheet)</label>
+                @* dropdown: dataset *@
+                <select id="dataset" class="w-full rounded-xl border border-slate-300 px-3 py-2" disabled>
+                    <option value="">Select a sheet...</option>
+                </select>
+                <input type="hidden" name="datasetKey" id="datasetKey" />
+                <p class="mt-1 text-xs text-slate-400">The dataset is a worksheet inside the selected Excel file.</p>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-bold">Chart type</label>
+                @* dropdown: chartType. Options and every label below come from
+                   VisualTypeSpec, the same table DashboardWidget/Builder uses -
+                   this page asked for an "X field" and a "Y / value field" for a
+                   pie chart, which has neither. Cards and data tables are not
+                   offered here; this page only saves charts. *@
+                <select name="chartType" id="chartType" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                    @foreach (var visual in VisualTypeSpec.All.Where(x => x.ShowGroup && x.Key != "table" && x.Key != "card"))
+                    {
+                        <option value="@visual.Key">@visual.Name</option>
+                    }
+                </select>
+                <p id="chartTypeNote" class="mt-1 text-xs text-slate-500"></p>
+            </div>
+            <div>
+                <label for="xField" id="xFieldLabel" class="mb-1 block text-sm font-bold"></label>
+                @* dropdown: xField *@
+                <select name="xField" id="xField" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </select>
+                <p id="xFieldHint" class="mt-1 text-xs text-slate-400"></p>
+            </div>
+            <div>
+                <div class="mb-1 flex items-center justify-between"><label for="yField" id="yFieldLabel" class="text-sm font-bold"></label><span id="yFieldMode" class="text-xs text-slate-400"></span></div>
+                @* dropdown: yField *@
+                <select id="yField" multiple size="6" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </select>
+                <p id="yFieldHint" class="mt-1 text-xs text-slate-400"></p>
+            </div>
+            @* button: Save chart configuration *@
+            <button class="w-full rounded-xl bg-teal-700 px-4 py-3 font-bold text-white">Save chart configuration</button>
+        </form>
+    </div>
+    <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-xl font-black">Preview</h2>
+            <span id="status" class="text-sm text-slate-500">
+            </span>
+        </div>
+        <div class="relative h-[360px] w-full min-w-0 overflow-hidden rounded-xl bg-slate-50 p-2">
+            <canvas id="chart" class="block !h-full !w-full"></canvas>
+        </div>
+    </div>
+</div>
+<div class="mt-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    <h2 class="text-xl font-black">Saved charts</h2>
+    <div class="mt-4 space-y-2">
+        @foreach (var x in Model.Data.SavedCharts) {
+            <div class="flex items-center justify-between rounded-xl border p-4">
+                <div>
+                    <div class="font-bold">@x.Title</div>
+                    <div class="text-xs text-slate-500">@x.ChartType · @x.XField · @x.YFieldsCsv</div>
+                </div>
+                <div class="flex items-center gap-4">
+                @* button: Open - loads the saved chart into the builder *@
+                <button type="button" class="text-sm font-bold text-teal-700" data-open-chart
+                        data-title="@x.Title" data-type="@x.ChartType" data-dataset="@x.DatasetKey"
+                        data-x="@x.XField" data-y="@x.YFieldsCsv">Open</button>
+                @* form: Delete action *@
+                <form asp-controller="SavedChart" asp-action="Delete" method="post">@Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@x.Id" />
+                    <input type="hidden" name="pageKey" value="@Model.Data.PageKey" />
+                    @* button: Delete *@
+                    <button type="submit" data-delete-chart class="text-sm font-bold text-red-600">Delete</button>
+                </form>
+                </div>
+            </div>
+        }</div>
+</div>
+@section Scripts {
+    <script>
+(() => {
+    let chart = null;
+    let dataset = null;
+    let controller = null;
+
+    const databaseSelect = document.getElementById("database");
+    const datasetSelect = document.getElementById("dataset");
+    const datasetKey = document.getElementById("datasetKey");
+    const xField = document.getElementById("xField");
+    const yField = document.getElementById("yField");
+    // Same table the other builder and the save handler read.
+    const VISUAL_SPECS = @Html.Raw(VisualTypeSpec.ToJson());
+
+    const chartType = document.getElementById("chartType");
+    const status = document.getElementById("status");
+    const canvas = document.getElementById("chart");
+    const form = document.getElementById("chartForm");
+
+    function parseNumber(value) {
+        const number = Number(String(value ?? "").replace(/,/g, "").replace("%", "").trim());
+        return Number.isFinite(number) ? number : null;
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#039;");
+    }
+
+    function selectedYFields() {
+        return Array.from(yField.selectedOptions).map(option => option.value);
+    }
+
+    function populateFields() {
+        xField.innerHTML = "";
+        yField.innerHTML = "";
+
+        dataset.headers.forEach(header => {
+            xField.add(new Option(header, header));
+            yField.add(new Option(header, header));
+        });
+
+        const numeric = dataset.headers.filter(header =>
+            dataset.rows.some(row => parseNumber(row[header]) !== null)
+        );
+
+        if (dataset.headers.length) xField.value = dataset.headers[0];
+        if (numeric.length) {
+            numeric.slice(0, 2).forEach(field => {
+                const option = Array.from(yField.options).find(o => o.value === field);
+                if (option) option.selected = true;
+            });
+        } else if (dataset.headers.length) {
+            yField.options[0].selected = true;
+        }
+    }
+
+    async function loadDataset() {
+        if (!datasetKey.value) return;
+        if (controller) controller.abort();
+        controller = new AbortController();
+        status.textContent = "Loading dataset...";
+        datasetSelect.disabled = true;
+        try {
+            const response = await fetch(
+                '@Url.Action("DataJson", "ChartData")?key=' + encodeURIComponent(datasetKey.value),
+                { signal: controller.signal, headers: { "X-Requested-With": "XMLHttpRequest" } }
+            );
+            if (!response.ok) throw new Error("The selected worksheet could not be loaded.");
+            const data = await response.json();
+            if (!Array.isArray(data.headers) || !Array.isArray(data.rows)) throw new Error("The worksheet returned invalid data.");
+            dataset = data;
+            populateFields();
+            renderChart();
+            status.textContent = `${data.rows.length.toLocaleString()} rows · ${data.headers.length} variables`;
+        } catch (error) {
+            if (error.name === "AbortError") return;
+            dataset = null;
+            status.textContent = error.message || "Unable to load worksheet.";
+            if (chart) { chart.destroy(); chart = null; }
+        } finally {
+            datasetSelect.disabled = !databaseSelect.value;
+        }
+    }
+
+    async function loadSheets(workbookName) {
+        datasetSelect.innerHTML = '<option value="">Select a sheet...</option>';
+        datasetKey.value = "";
+        datasetSelect.disabled = true;
+        if (!workbookName) return;
+        const response = await fetch('@Url.Action("SheetsJson", "ChartData")?workbook=' + encodeURIComponent(workbookName), { headers: { "X-Requested-With": "XMLHttpRequest" } });
+        let payload = null;
+        try { payload = await response.json(); } catch { payload = null; }
+        if (!response.ok) throw new Error(payload?.detail ? `${payload.message || "Unable to load worksheets."}\n${payload.detail}` : (payload?.message || `The workbook sheets could not be loaded (HTTP ${response.status}).`));
+        const sheets = Array.isArray(payload) ? payload : (Array.isArray(payload?.sheets) ? payload.sheets : []);
+        sheets.forEach(sheet => datasetSelect.add(new Option(`${sheet.name} (${Number(sheet.rowCount).toLocaleString()} rows)${sheet.imported === false ? ' \u00b7 new' : ''}`, sheet.key)));
+        if (sheets.length === 0) {
+            datasetSelect.innerHTML = '<option value="">No worksheets found in this Excel file</option>';
+            datasetSelect.disabled = true;
+            datasetKey.value = "";
+            status.textContent = payload?.detail
+                ? `${payload.message || "No worksheets were found in the selected Excel file."}\n${payload.detail}`
+                : "No worksheets were found in the selected Excel file.";
+            return;
+        }
+        datasetSelect.disabled = false;
+        datasetSelect.selectedIndex = 1;
+        datasetKey.value = datasetSelect.value;
+        await loadDataset();
+    }
+
+    async function loadWorkbooks() {
+        try {
+            const response = await fetch(
+                '@Url.Action("WorkbooksJson", "ChartData")',
+                { headers: { "X-Requested-With": "XMLHttpRequest" } });
+            let workbooks = null;
+            try { workbooks = await response.json(); } catch { workbooks = null; }
+            if (!response.ok) throw new Error(workbooks?.detail ? `${workbooks.message || "Excel databases could not be loaded."}\n${workbooks.detail}` : (workbooks?.message || `Excel databases could not be loaded (HTTP ${response.status}).`));
+            databaseSelect.innerHTML = '<option value="">Select Excel file...</option>';
+            workbooks.forEach(workbook => databaseSelect.add(new Option(`${workbook.name} (${workbook.sheetCount} sheets)`, workbook.name)));
+            if (workbooks.length) {
+                databaseSelect.selectedIndex = 1;
+                await loadSheets(databaseSelect.value);
+            }
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    }
+
+    function renderChart() {
+        if (!dataset || !xField.value || !selectedYFields().length) return;
+
+        const x = xField.value;
+        const fields = selectedYFields();
+
+        const groups = new Map();
+        dataset.rows.forEach(row => {
+            const label = String(row[x] ?? "").trim() || "(Blank)";
+            if (!groups.has(label)) groups.set(label, []);
+            groups.get(label).push(row);
+        });
+
+        const labels = [...groups.keys()];
+        const datasets = fields.map(field => ({
+            label: field,
+            data: labels.map(label => {
+                const values = groups.get(label)
+                    .map(row => parseNumber(row[field]))
+                    .filter(value => value !== null);
+
+                return values.length
+                    ? values.reduce((a, b) => a + b, 0)
+                    : 0;
+            }),
+            borderWidth: 2,
+            tension: 0.3
+        }));
+
+        const type = chartType.value === "scatter" ? "scatter" : chartType.value;
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(canvas, {
+            type,
+            data: {
+                labels,
+                datasets: type === "scatter"
+                    ? datasets.map(ds => ({
+                        ...ds,
+                        data: ds.data.map((y, index) => ({
+                            x: parseNumber(labels[index]) ?? index,
+                            y
+                        }))
+                    }))
+                    : datasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                resizeDelay: 100,
+                plugins: { legend: { position: "bottom" } },
+                scales: {
+                    x: {
+                        type: type === "scatter" ? "linear" : "category",
+                        ticks: { autoSkip: true, maxTicksLimit: 14, maxRotation: 45 }
+                    }
+                }
+            }
+        });
+
+        status.textContent =
+            `${dataset.rows.length.toLocaleString()} rows · ${labels.length.toLocaleString()} groups · ${fields.length} value field${fields.length === 1 ? "" : "s"}`;
+    }
+
+    document.querySelectorAll("[data-open-chart]").forEach(button =>
+        button.addEventListener("click", async () => {
+            const saved = button.dataset;
+            document.querySelector('#chartForm [name="title"]').value = saved.title;
+            chartType.value = saved.type;
+            applySpec();
+            datasetKey.value = saved.dataset;
+            await loadDataset();
+            if (!dataset) return;
+            datasetSelect.value = saved.dataset;
+            xField.value = saved.x;
+            const wanted = saved.y.split(",");
+            Array.from(yField.options).forEach(option => { option.selected = wanted.includes(option.value); });
+            renderChart();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }));
+
+    databaseSelect.addEventListener("change", () => loadSheets(databaseSelect.value));
+    datasetSelect.addEventListener("change", async () => {
+        datasetKey.value = datasetSelect.value;
+        await loadDataset();
+    });
+    xField.addEventListener("change", renderChart);
+    yField.addEventListener("change", renderChart);
+    function spec() {
+        return VISUAL_SPECS[chartType.value] || VISUAL_SPECS.bar;
+    }
+
+    function applySpec() {
+        const s = spec();
+
+        document.getElementById("chartTypeNote").textContent = s.note;
+        document.getElementById("xFieldLabel").textContent = s.groupLabel;
+        document.getElementById("xFieldHint").textContent = s.groupHint;
+        document.getElementById("yFieldLabel").textContent = s.valueLabel;
+        document.getElementById("yFieldHint").textContent = s.valueHint;
+        document.getElementById("yFieldMode").textContent = s.multipleValues
+            ? "Ctrl + click for multiple"
+            : "One column only";
+
+        // A pie or doughnut draws one measure. Keep the first chosen column
+        // and clear the rest so the form shows what the chart will show.
+        if (!s.multipleValues) {
+            let kept = false;
+            Array.from(yField.options).forEach(option => {
+                if (option.selected && !kept) { kept = true; return; }
+                option.selected = false;
+            });
+        }
+    }
+
+    chartType.addEventListener("change", () => {
+        applySpec();
+        renderChart();
+    });
+
+    form.addEventListener("submit", event => {
+        const fields = selectedYFields();
+
+        if (!xField.value || !fields.length) {
+            event.preventDefault();
+            const s = spec();
+            status.innerHTML = '<span class="text-red-600">' + s.name + ': choose a ' +
+                s.groupLabel.toLowerCase() + ' and a ' + s.valueLabel.toLowerCase() + '.</span>';
+            return;
+        }
+
+        let hidden = form.querySelector('[name="yFieldsCsv"]');
+        if (!hidden) {
+            hidden = document.createElement("input");
+            hidden.type = "hidden";
+            hidden.name = "yFieldsCsv";
+            form.appendChild(hidden);
+        }
+        hidden.value = fields.join(",");
+    });
+
+    document.querySelectorAll('[data-delete-chart]').forEach(button => {
+        button.addEventListener("click", event => {
+            if (!confirm("Delete this saved chart?")) event.preventDefault();
+        });
+    });
+
+    applySpec();
+    loadWorkbooks();
+})();
+    </script>
+}

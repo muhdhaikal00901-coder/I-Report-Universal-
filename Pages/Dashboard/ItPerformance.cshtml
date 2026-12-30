@@ -1,0 +1,208 @@
+@page
+@model MIS.KPI.Pages.Dashboard.ItPerformanceModel
+@using System.Text.RegularExpressions
+@{
+    ViewData["Title"] = "IT Performance";
+    ViewData["SelfServicePageKey"] = "ItPerformance";
+
+}
+@*
+    IT Performance dashboard (KPI 2 - service availability).
+    KPI cards, uptime-vs-target chart, below-target table, raw data.
+*@
+
+<div class="kd-head">
+    <div>
+        <div class="kd-eyebrow">Imported Excel data · @Model.Data.FiscalYear</div>
+        <h1 class="kd-title">@ViewData["Title"]</h1>
+    </div>
+    <div class="kd-head-actions" id="itperfHeaderActions">
+        @* link *@
+        <a asp-page="/DashboardWidget/Builder" asp-route-pageKey="ItPerformance"
+           class="presentation-edit kd-btn kd-btn-accent" id="itperfAddVisualBtn">+ Add visual</a>
+        @* link: Open Data Explorer *@
+        <a asp-page="/DataTable/Index" class="kd-btn kd-btn-dark" id="itperfOpenExplorerBtn">Open Data Explorer</a>
+    </div>
+</div>
+
+<div class="kd-grid" data-rpt-totals>
+
+    <!-- Left rail: KPI marks, then supporting workbook metrics -->
+    <aside class="kd-rail">
+                @*
+            Every card below resolves its own colour from its own figure via
+            CardStatusEvaluator - green at/above target, amber in progress or
+            pending, red behind or critical. The metric cards used to cycle
+            through kd-tint-a..d, which coloured a card by its POSITION in the
+            list rather than by how it is doing.
+        *@
+        @foreach (var kpi in Model.Data.RelatedKpis)
+        {
+            <partial name="_StatCard" model="StatCardViewModel.FromKpi(kpi, includeKpiDataAttributes: true)" />
+        }
+        @foreach (var metric in Model.Data.Metrics)
+        {
+            <partial name="_StatCard" model="StatCardViewModel.FromMetric(metric)" />
+        }
+    </aside>
+
+    <main class="kd-main dash-widget-grid">
+
+        <!-- Records that missed target this fiscal year - shown first so the
+        page leads with what needs attention, ahead of the raw tables. -->
+        @if (Model.Data.Exceptions.Count > 0)
+        {
+            <section class="kd-panel dash-widget" data-widget-id="itperf-exceptions" id="panel-itperf-exceptions">
+                <div class="kd-panel-head">
+                    <button type="button" data-expand-widget="panel-itperf-exceptions" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>Records below target</h2>
+                    <span class="kd-panel-note">@Model.Data.Exceptions.Count record(s) this fiscal year · most recent first</span>
+                </div>
+                <div class="kd-table-wrap">
+                    <table class="kd-table">
+                        <thead>
+                            <tr><th>Date</th><th>Category</th><th>Target</th><th>Achieved</th><th>Note</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Data.Exceptions)
+                            {
+                                <tr>
+                                    <td>@row.Date</td>
+                                    <td>@row.Category</td>
+                                    <td>@row.Target</td>
+                                    <td>@row.Achieved</td>
+                                    <td title="@row.Note">@row.Note</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        else
+        {
+            <div class="kd-empty">No records missed target this fiscal year.</div>
+        }
+
+        <!-- Data tables (first one sits top-right like the reference) -->
+        @if (Model.Data.Datasets.Count == 0)
+        {
+            <div class="kd-empty">
+                No imported dataset for this page yet.
+                @* link: Import the Excel workbook *@
+                <a asp-page="/Import/Index">Import the Excel workbook</a> to populate it.
+            </div>
+        }
+        else
+        {
+            foreach (var ds in Model.Data.Datasets)
+            {
+                var tid = "kd_" + Regex.Replace(ds.Key, "[^A-Za-z0-9_]", "_");
+                <section class="kd-panel dash-widget" data-widget-id="@tid" id="panel-@tid">
+                    <div class="kd-panel-head">
+                        <button type="button" data-expand-widget="panel-@tid" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>@ds.Label</h2>
+                        <span class="kd-panel-note">@ds.RowCount.ToString("N0") rows · @ds.Headers.Count cols</span>
+                        @* link: Open *@
+                        <a class="kd-panel-link" asp-page="/DataTable/Index" asp-route-table="@ds.Key">Open</a>
+                    </div>
+                    <div id="@tid" class="kd-table-wrap">
+                        <table class="kd-table">
+                            <thead>
+                                <tr>
+                                    @foreach (var h in ds.Headers)
+                                    {
+                                        <th>@h</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in ds.Rows)
+                                {
+                                    <tr>
+                                        @foreach (var h in ds.Headers)
+                                        {
+                                            var v = row.TryGetValue(h, out var cell) ? cell : "";
+                                            <td title="@v">@v</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            }
+        }
+
+        <!-- Charts sit below the tables, side by side -->
+        @if (Model.Data.Charts.Count > 0)
+        {
+            <div class="kd-chart-row">
+                @for (var i = 0; i < Model.Data.Charts.Count; i++)
+                {
+                    var ch = Model.Data.Charts[i];
+                    if (ch.Labels.Count == 0) { continue; }
+                    <section class="kd-panel dash-widget" data-widget-id="itperf-chart-@i" id="panel-itperf-chart-@i">
+                        <div class="kd-panel-head">
+                            <button type="button" data-expand-widget="panel-itperf-chart-@i" aria-label="Expand" title="Expand" class="kd-panel-expand">&#9660;</button><h2>@ch.Title</h2>
+                        </div>
+                        <div class="kd-chart-cell">
+                            <canvas id="kdChart_@i"
+                                    data-kd-type="@ch.ChartType"
+                                    data-kd-labels="@System.Text.Json.JsonSerializer.Serialize(ch.Labels)"
+                                    data-kd-series="@System.Text.Json.JsonSerializer.Serialize(ch.Series)"></canvas>
+                        </div>
+                    </section>
+                }
+            </div>
+        }
+
+        <partial name="_SelfServiceAnalytics" model="Model.Data.CustomWidgets" />
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('canvas[data-kd-type]').forEach(function(cv) {
+            if (typeof Chart === 'undefined') return;
+            var labels = JSON.parse(cv.dataset.kdLabels || '[]');
+            var series = JSON.parse(cv.dataset.kdSeries || '{}');
+            var palette = ['#6d28d9', '#0891b2', '#4f46e5', '#059669', '#d97706', '#db2777'];
+            var type = cv.dataset.kdType;
+            var names = Object.keys(series);
+            // Side by side: the series are target and actual, which must not be added up.
+            var stacked = false;
+
+            new Chart(cv, {
+                type: type,
+                data: {
+                    labels: labels,
+                    datasets: names.map(function(name, i) {
+                        return {
+                            label: name,
+                            data: series[name],
+                            backgroundColor: type === 'doughnut'
+                                ? labels.map(function(_, k) { return palette[k % palette.length]; })
+                                : palette[i % palette.length],
+                            borderColor: palette[i % palette.length],
+                            borderWidth: type === 'line' ? 2 : 0,
+                            borderRadius: type === 'bar' ? 3 : 0,
+                            tension: 0.35,
+                            fill: false
+                        };
+                    })
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', align: 'start', labels: { boxWidth: 9, boxHeight: 9, font: { size: 10 }, usePointStyle: true } },
+                        tooltip: { padding: 8, cornerRadius: 4 }
+                    },
+                    scales: type === 'doughnut' ? {} : {
+                        x: { stacked: stacked, grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45, autoSkip: true, maxTicksLimit: 10 } },
+                        y: { stacked: stacked, border: { display: false }, grid: { color: '#eef2f7' }, ticks: { font: { size: 10 } } }
+                    }
+                }
+            });
+        });
+    </script>
+}

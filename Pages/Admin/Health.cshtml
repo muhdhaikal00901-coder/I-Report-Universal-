@@ -1,0 +1,151 @@
+@page
+@model MIS.KPI.Pages.Admin.HealthModel
+@{
+    ViewData["Title"] = "System health";
+}
+@*
+    Every connection the system depends on, checked in one request, with the
+    reason and the setting to change when one is down. The counts underneath
+    follow the data through: imported -> read -> charted, each linking to the
+    page that owns that step.
+*@
+
+<div class="mb-6">
+    <h1 class="text-3xl font-black">System health</h1>
+    <p class="mt-1 text-slate-500">
+        Connections, data flow and the settings behind them. Amber means an optional
+        feature is switched off; red means something that should be working is not.
+    </p>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.TestResult))
+{
+    <div class="mb-5 rounded-xl p-4 text-sm @(Model.TestFailed ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700")"
+         role="@(Model.TestFailed ? "alert" : "status")">
+        <div class="font-bold">@(Model.TestFailed ? "Sync test failed" : "Sync test succeeded")</div>
+        <div class="mt-1">@Model.TestResult</div>
+    </div>
+}
+
+<div class="grid gap-4 md:grid-cols-2">
+    @foreach (var check in Model.Checks)
+    {
+        <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full @check.Status.BadgeClass()"
+                      aria-hidden="true"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                        <h2 class="truncate text-base font-black">@check.Name</h2>
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white @check.Status.BadgeClass()">
+                            @check.Status.Text()
+                        </span>
+                    </div>
+                    <p class="mt-1 text-sm text-slate-600">@check.Detail</p>
+                    @if (!string.IsNullOrWhiteSpace(check.Fix))
+                    {
+                        <p class="mt-2 font-mono text-[11px] text-slate-400">@check.Fix</p>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+</div>
+
+<div class="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="text-base font-black">Test the SharePoint connection</h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Runs a real sync now and reports exactly what came back. A wrong secret, a missing
+                Graph permission and a file that has not been shared all fail differently - this
+                says which, so it can be fixed without reading the server log.
+            </p>
+        </div>
+        @* form: run one sync and report the result *@
+        <form method="post" asp-page-handler="TestSharePoint">
+            @Html.AntiForgeryToken()
+            @* button: Test connection *@
+            <button type="submit"
+                    class="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800">
+                Test connection
+            </button>
+        </form>
+    </div>
+</div>
+
+@if (Model.RecentSyncs.Count > 0)
+{
+    <h2 class="mt-8 mb-3 text-xl font-black">Recent syncs</h2>
+    <div class="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <table class="w-full min-w-max text-sm">
+            <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-2">Started (UTC)</th>
+                    <th class="px-4 py-2">Trigger</th>
+                    <th class="px-4 py-2">By</th>
+                    <th class="px-4 py-2">Result</th>
+                    <th class="px-4 py-2 text-right">Rows</th>
+                    <th class="px-4 py-2">Message</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var run in Model.RecentSyncs)
+                {
+                    <tr class="border-t border-slate-100">
+                        <td class="whitespace-nowrap px-4 py-2">@run.StartedUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="px-4 py-2">@run.Trigger</td>
+                        <td class="px-4 py-2">@(string.IsNullOrWhiteSpace(run.RunBy) ? "—" : run.RunBy)</td>
+                        <td class="px-4 py-2">
+                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white @(run.Success ? "bg-emerald-600" : "bg-rose-600")">
+                                @(run.Success ? (run.Skipped ? "No change" : "Imported") : "Failed")
+                            </span>
+                        </td>
+                        <td class="px-4 py-2 text-right">@run.RowsImported.ToString("N0")</td>
+                        <td class="max-w-[420px] truncate px-4 py-2 text-slate-600" title="@run.Message">@run.Message</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h2 class="mt-8 mb-3 text-xl font-black">What has flowed through</h2>
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    @foreach (var count in Model.Counts)
+    {
+        <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <div class="text-3xl font-black">@count.Value.ToString("N0")</div>
+            <div class="mt-1 text-sm font-bold text-slate-700">@count.Label</div>
+            <p class="mt-1 text-xs text-slate-500">@count.Hint</p>
+            @if (!string.IsNullOrWhiteSpace(count.Page))
+            {
+                @* link: open the page that owns this figure *@
+                <a asp-page="@count.Page"
+                   class="mt-3 inline-block text-xs font-bold text-teal-700 hover:underline">
+                    Open @count.PageLabel &rarr;
+                </a>
+            }
+        </section>
+    }
+</div>
+
+<div class="mt-8 rounded-2xl bg-slate-50 p-5 text-sm text-slate-600 ring-1 ring-slate-200">
+    <h2 class="text-base font-black text-slate-800">How the pieces connect</h2>
+    <p class="mt-2">
+        SharePoint sync and manual upload both write into the same SQL tables. The data catalog
+        reads those tables and applies any calculated fields on top, so a formula defined in Data
+        Explorer arrives everywhere as an ordinary column. Every dashboard card, every chart in the
+        Widget Builder and every table in DataFlow Studio reads through that one catalog - which is
+        why an import appears on all of them at once, with no republish step.
+    </p>
+    <p class="mt-2">
+        Roles work the same way. A company (directory) sign-in creates a row in the member list on
+        first use, so permissions, visual ownership and the activity log treat domain and local
+        accounts identically.
+    </p>
+    @* link: the full written reference *@
+    <a asp-page="/Help/Index" class="mt-3 inline-block font-bold text-teal-700 hover:underline">
+        Open the handbook &rarr;
+    </a>
+</div>

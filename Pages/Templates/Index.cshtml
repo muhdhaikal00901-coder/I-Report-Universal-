@@ -1,0 +1,17 @@
+@page "{handler?}"
+@model MIS.KPI.Pages.Templates.IndexModel
+@{
+    ViewData["Title"] = "Templates";
+}
+<div class="mb-6">
+    <h1 class="text-3xl font-black">Templates</h1>
+    <p class="mt-1 text-slate-500">Download the Excel templates used for importing and SharePoint sync.</p>
+</div>
+<div class="max-w-2xl rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    <h2 class="text-xl font-black">Import and sync template</h2>
+    <p class="mt-1 text-sm text-slate-500">
+        One blank workbook for both the Excel upload and the SharePoint / OneDrive sync.
+        It holds every sheet the 12 KPIs read; the first sheet explains how to fill it in.
+    </p>
+    <a asp-page="/Templates/Index" asp-page-handler="Sync" class="mt-5 inline-block rounded-xl bg-slate-900 px-5 py-3 font-bold text-white">Download template</a>
+</div>

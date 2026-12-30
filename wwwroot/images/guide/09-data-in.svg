@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Data routes"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0f766e"/></marker><linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#083a37"/></linearGradient><linearGradient id="cv2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#241e7a"/></linearGradient></defs><rect width="760" height="440" fill="#f1f5f9"/><rect x="18" y="18" width="724" height="404" rx="14" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<path d="M32 18 H728 a14 14 0 0 1 14 14 V46 H18 V32 a14 14 0 0 1 14 -14 z" fill="#111827"/>
+<text x="36" y="38" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#e2e8f0" font-weight="700" text-anchor="start">MIS KPI Dashboard</text>
+<text x="40" y="76" font-family="system-ui,Segoe UI,Arial" font-size="16" fill="#0f172a" font-weight="800" text-anchor="start">How data gets in</text>
+<rect x="172" y="96" width="214" height="70" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="192" y="128" font-family="system-ui,Segoe UI,Arial" font-size="12.5" fill="#0f172a" font-weight="800" text-anchor="start">Upload</text>
+<text x="192" y="148" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">a workbook</text>
+<path d="M394 131 L434 190" stroke="#0f766e" stroke-width="2.4" fill="none" marker-end="url(#ah)"/>
+<rect x="172" y="182" width="214" height="70" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="192" y="214" font-family="system-ui,Segoe UI,Arial" font-size="12.5" fill="#0f172a" font-weight="800" text-anchor="start">Storage folder</text>
+<text x="192" y="234" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">on the server</text>
+<path d="M394 217 L434 190" stroke="#0f766e" stroke-width="2.4" fill="none" marker-end="url(#ah)"/>
+<rect x="172" y="268" width="214" height="70" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="192" y="300" font-family="system-ui,Segoe UI,Arial" font-size="12.5" fill="#0f172a" font-weight="800" text-anchor="start">Shared link</text>
+<text x="192" y="320" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="start">SharePoint / OneDrive</text>
+<path d="M394 303 L434 190" stroke="#0f766e" stroke-width="2.4" fill="none" marker-end="url(#ah)"/>
+<rect x="444" y="152" width="150" height="74" rx="11" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="519" y="186" font-family="system-ui,Segoe UI,Arial" font-size="13" fill="#0f766e" font-weight="800" text-anchor="middle">SQL tables</text>
+<text x="519" y="206" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#475569" font-weight="0" text-anchor="middle">one catalog</text>
+<path d="M602 189 L640 189" stroke="#0f766e" stroke-width="2.4" fill="none" marker-end="url(#ah)"/>
+<rect x="648" y="110" width="96" height="160" rx="11" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="696" y="142" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#0f172a" font-weight="600" text-anchor="middle">Dashboards</text>
+<text x="696" y="178" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#0f172a" font-weight="600" text-anchor="middle">Builder</text>
+<text x="696" y="214" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#0f172a" font-weight="600" text-anchor="middle">DataFlow</text>
+<text x="696" y="250" font-family="system-ui,Segoe UI,Arial" font-size="10" fill="#0f172a" font-weight="600" text-anchor="middle">Explorer</text>
+<text x="172" y="392" font-family="system-ui,Segoe UI,Arial" font-size="11" fill="#94a3b8" font-weight="400" text-anchor="start">All three routes write the same tables, so an import appears everywhere at once.</text></svg>

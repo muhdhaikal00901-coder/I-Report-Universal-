@@ -1,0 +1,315 @@
+@model DashboardWidgetDataViewModel
+@using System.Text.Json
+@using MIS.KPI.Models.Data
+@* The expanded view names any column that is a formula rather than imported
+   data, which needs the definitions for this dataset. Injected because a
+   partial has no page model of its own to hand them down. *@
+@inject MIS.KPI.Services.DataCatalog.CalculatedFieldService CalculatedFields
+
+@{
+    var width = Math.Clamp(Model.Widget.Width, 1, 4);
+
+    // What the expanded view reports about this visual. Built on the server
+    // because only the server can see the saved row and the calculated-column
+    // definitions behind it - the browser has the drawn pixels and nothing
+    // else, which is why "where did this number come from" had no answer.
+    // A visual can read several datasets at once, and a calculated column
+    // belongs to one of them - so every chosen dataset is asked, not just the
+    // first. Later definitions do not overwrite earlier ones: the first
+    // dataset that defines a name is the one the reader is shown.
+    var widgetDatasetKeys = Model.Widget.DatasetKeys();
+
+    var calculatedColumns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    foreach (var datasetKey in widgetDatasetKeys)
+    {
+        foreach (var field in (await CalculatedFields.ForDatasetAsync(datasetKey)).Where(x => x.IsActive))
+        {
+            if (calculatedColumns.ContainsKey(field.Name)) continue;
+
+            calculatedColumns[field.Name] =
+                CalculatedFieldExpression.FromJson(field.ExpressionJson)?.Describe()
+                ?? "(unreadable formula)";
+        }
+    }
+
+    var datasetCaption = widgetDatasetKeys.Count > 1
+        ? $"{string.Join(" + ", widgetDatasetKeys)}"
+        : Model.Widget.DatasetKey;
+
+    var explanation = VisualExplanation.For(Model, calculatedColumns);
+
+    var widthClass = width switch
+    {
+        4 => "md:col-span-2 xl:col-span-4",
+        3 => "md:col-span-2 xl:col-span-3",
+        2 => "md:col-span-2 xl:col-span-2",
+        _ => "md:col-span-1 xl:col-span-1"
+    };
+}
+@*
+    Partial: renders one custom widget (table, card or chart).
+*@
+
+<div class="@widthClass min-w-0">
+    <article class="dashboard-visual flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200"
+             data-visual-meta="@System.Text.Json.JsonSerializer.Serialize(explanation)"
+             data-visual-title="@Model.Widget.Title">
+        <div class="mb-4 flex shrink-0 items-start justify-between gap-3">
+            <div class="min-w-0">
+                <div class="text-xs font-bold uppercase tracking-widest text-teal-700">
+                    @Model.Widget.WidgetType
+                </div>
+                <h3 class="mt-1 truncate text-lg font-black" title="@Model.Widget.Title">
+                    @Model.Widget.Title
+                </h3>
+                <p class="mt-1 truncate text-xs text-slate-400" title="@datasetCaption">
+                    @datasetCaption
+                    @if (widgetDatasetKeys.Count > 1)
+                    {
+                        <span class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 font-bold text-slate-600">@widgetDatasetKeys.Count datasets</span>
+                    }
+                </p>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-2">
+                @* button: &#9660; *@
+                <button type="button" data-expand-widget="dashboardWidgetFrame_@Model.Widget.Id" aria-label="Expand" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">&#9660;</button>
+                @if (Model.CanManage)
+                {
+                    <div class="flex shrink-0 items-center gap-2">
+                        <a asp-page="/DashboardWidget/Builder"
+                           asp-route-pageKey="@Model.Widget.PageKey"
+                           asp-route-editId="@Model.Widget.Id"
+                           class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-teal-500 hover:bg-teal-50 hover:text-teal-800"
+                           title="Edit visual">
+                            Edit
+                        </a>
+
+                        @* form *@
+                        <form asp-page="/DashboardWidget/Builder" asp-page-handler="Delete"
+                              method="post"
+                              class="inline"
+                              onsubmit="return confirm('Delete this visual? This action cannot be undone.');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Widget.Id" />
+                            <input type="hidden" name="pageKey" value="@Model.Widget.PageKey" />
+                            @* button *@
+                            <button type="submit"
+                                    class="inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-50"
+                                    title="Delete visual">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div id="dashboardWidgetFrame_@Model.Widget.Id" class="min-w-0">
+            @if (Model.Widget.WidgetType.Equals("table", StringComparison.OrdinalIgnoreCase))
+            {
+                <div class="max-h-[380px] overflow-auto rounded-xl border border-slate-100">
+                    <table class="w-full min-w-max text-sm">
+                        <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase text-slate-500">
+                            <tr>
+                                @foreach (var header in Model.Headers)
+                                {
+                                    <th class="whitespace-nowrap px-3 py-2">
+                                        @header
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.Rows.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="@Math.Max(Model.Headers.Count, 1)" class="px-3 py-6 text-center text-sm text-slate-400">
+                                        No data available.
+                                    </td>
+                                </tr>
+                            }
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr class="border-t border-slate-100">
+                                    @foreach (var header in Model.Headers)
+                                    {
+                                        <td class="max-w-[260px] truncate whitespace-nowrap px-3 py-2" title="@row.GetValueOrDefault(header)">
+                                            @row.GetValueOrDefault(header)
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else if (Model.Widget.WidgetType.Equals("card", StringComparison.OrdinalIgnoreCase))
+            {
+                @* A card built in the visual builder has no target attached to
+                   it, so it reads its own label and figure - "Open tickets",
+                   "Overdue actions" and the like are judged, and a plain count
+                   with no direction honestly reports Reference. *@
+                var formula = MIS.KPI.Models.Dashboard.WidgetFormula.FromJson(
+                    Model.Widget.FormulaJson, Model.Widget.Aggregation);
+                var cardValue = Model.CardValue.HasValue
+                    ? Model.CardValue.Value.ToString("N" + Math.Clamp(formula.Decimals, 0, 4)) + Model.CardUnit
+                    : "-";
+                var cardStatus = CardStatusEvaluator.Infer(Model.CardLabel, cardValue);
+                var cardEdge = cardStatus switch
+                {
+                    CardStatus.Good => "bg-emerald-50 text-emerald-900",
+                    CardStatus.Watch => "bg-amber-50 text-amber-900",
+                    _ => "bg-rose-50 text-rose-900"
+                };
+                var cardPill = cardStatus switch
+                {
+                    CardStatus.Good => "bg-emerald-600 text-white",
+                    CardStatus.Watch => "bg-amber-500 text-white",
+                    _ => "bg-rose-600 text-white"
+                };
+                <div class="flex min-h-[180px] flex-col justify-center rounded-xl p-6 @cardEdge" data-card-status="@cardStatus.Key()">
+                    <div class="truncate text-5xl font-black" data-card-value>
+                        @cardValue
+                    </div>
+                    <div class="mt-2 truncate text-sm opacity-70" data-card-label>
+                        @Model.CardLabel
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.CardFormula))
+                    {
+                        @* How the figure was worked out. A number on a committee
+                           slide that cannot be traced is a number that gets
+                           argued about; one grey line settles it. Shown only for
+                           composed calculations - on a plain sum it would just
+                           repeat the label above. *@
+                        <div class="mt-1 truncate font-mono text-[11px] opacity-55" data-card-foot title="@Model.CardFormula">
+                            @Model.CardFormula
+                        </div>
+                    }
+                    <div class="mt-3">
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide @cardPill" data-card-flag>@cardStatus.Text()</span>
+                    </div>
+                </div>
+            }
+            else if (Model.Labels.Count == 0)
+            {
+                @* A chart with nothing to draw used to render an empty grey
+                   frame, which looks like a rendering fault rather than an
+                   answer. The usual cause is a filter that matched no rows -
+                   say so, and say what the filter was. *@
+                <div class="flex min-h-[180px] flex-col items-center justify-center rounded-xl bg-slate-50 p-6 text-center">
+                    <div class="text-sm font-bold text-slate-600">Nothing to plot</div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Widget.FilterField)
+                         && !string.IsNullOrWhiteSpace(Model.Widget.FilterValue))
+                    {
+                        <div class="mt-1 text-xs text-slate-500">
+                            No rows match <b>@Model.Widget.FilterField @Model.Widget.FilterOperator @Model.Widget.FilterValue</b>.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mt-1 text-xs text-slate-500">This dataset returned no rows.</div>
+                    }
+                </div>
+            }
+            else
+            {
+                var chartId = $"dashboardWidget_{Model.Widget.Id}";
+                var isScatter = Model.Widget.WidgetType.Equals("scatter", StringComparison.OrdinalIgnoreCase);
+                var labelsJson = JsonSerializer.Serialize(Model.Labels);
+
+                // Printed straight into the Chart.js options below. "undefined"
+                // and "{}" are the no-op forms, so a non-scatter chart is
+                // configured exactly as it always was.
+                var xTickCallback = isScatter
+                    ? "function (value) { var L = " + labelsJson + "; var i = Math.round(value); "
+                      + "return (i === value && L[i] !== undefined) ? L[i] : value; }"
+                    : "undefined";
+
+                var scatterTooltip = isScatter
+                    ? "{ callbacks: { title: function (items) { var L = " + labelsJson + "; "
+                      + "var i = (items[0] && items[0].parsed) ? Math.round(items[0].parsed.x) : 0; "
+                      + "return L[i] !== undefined ? L[i] : String(i); } } }"
+                    : "{}";
+
+                @* A scatter chart reads its X label as a number and falls back
+                   to the row position when it cannot. Without the tick labels
+                   below, that fallback printed 0,1,2,3 on the axis and the
+                   chart silently claimed to plot something it was not. The
+                   original label is now printed under each point either way. *@
+                <div class="js-chart-frame relative h-[320px] w-full min-w-0 overflow-hidden rounded-xl bg-slate-50 p-2">
+                    <canvas id="@chartId" class="block !h-full !w-full"></canvas>
+                </div>
+
+                <script>
+                                (() => {
+                                    const canvas = document.getElementById('@chartId');
+
+                                    if (!canvas || typeof Chart === 'undefined') {
+                                        return;
+                                    }
+
+                                    new Chart(canvas, {
+                                        type: '@(Model.Widget.WidgetType.Equals("doughnut", StringComparison.OrdinalIgnoreCase) ? "doughnut" : Model.Widget.WidgetType)',
+                                        data: {
+                                            labels: @Html.Raw(JsonSerializer.Serialize(Model.Labels)),
+                                            datasets: [
+                                                                @foreach (var series in Model.Series)
+                                                {
+                                                    <text>
+                                                        {
+                                                            label: @Html.Raw(JsonSerializer.Serialize(series.Key)),
+                                                            data: (() => {
+                                                                const values = @Html.Raw(JsonSerializer.Serialize(series.Value));
+                                                                const labels = @Html.Raw(JsonSerializer.Serialize(Model.Labels));
+                                                                return '@(Model.Widget.WidgetType.Equals("scatter", StringComparison.OrdinalIgnoreCase) ? "scatter" : "normal")' === 'scatter'
+                                                                    ? values.map((value, index) => {
+                                                                        const parsed = Number(String(labels[index] ?? '').replace(/,/g, '').replace('%', '').trim());
+                                                                        return { x: Number.isFinite(parsed) ? parsed : index, y: value };
+                                                                    })
+                                                                    : values;
+                                                            })(),
+                                                            tension: 0.3,
+                                                            borderWidth: 2
+                                                        },
+                                                    </text>
+                                                                }
+                                                            ]
+                                        },
+                                        options: {
+                                            responsive: true,
+                                            maintainAspectRatio: false,
+                                            resizeDelay: 100,
+                                            animation: {
+                                                duration: 300
+                                            },
+                                            // A gap in the data is drawn as a gap, not as a
+                                            // line dropping to zero and back.
+                                            spanGaps: false,
+                                            plugins: {
+                                                legend: {
+                                                    position: 'bottom'
+                                                },
+                                                tooltip: @Html.Raw(scatterTooltip)
+                                            },
+                                            scales: {
+                                                x: {
+                                                    type: '@(isScatter ? "linear" : "category")',
+                                                    ticks: {
+                                                        autoSkip: true,
+                                                        maxTicksLimit: 12,
+                                                        maxRotation: 45,
+                                                        minRotation: 0,
+                                                        callback: @Html.Raw(xTickCallback)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    });
+                                })();
+                </script>
+            }
+        </div>
+    </article>
+</div>

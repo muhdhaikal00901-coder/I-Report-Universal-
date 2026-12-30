@@ -1,0 +1,407 @@
+/* ============================================================
+           Dense dashboard layout (kd-*) - used by IT Performance.
+           A fixed KPI rail beside a flexible content grid so the page
+           reads in one screen instead of a long vertical stack.
+           ============================================================ */
+.kd-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .9rem;
+}
+
+.kd-eyebrow {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: theme('colors.slate.500');
+}
+
+.kd-title {
+    font-size: 26px !important;
+    font-weight: 700 !important;
+    margin-top: .15rem;
+    line-height: 1.2 !important;
+}
+
+.kd-head-actions {
+    display: flex;
+    gap: .45rem;
+}
+
+.kd-btn {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: .42rem .8rem;
+    border-radius: 7px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.kd-btn-accent {
+    background: theme('colors.teal.700');
+    color: theme('colors.white');
+}
+
+    .kd-btn-accent:hover {
+        background: #115e56;
+    }
+
+.kd-btn-dark {
+    background: theme('colors.slate.900');
+    color: theme('colors.white');
+}
+
+    .kd-btn-dark:hover {
+        background: theme('colors.slate.800');
+    }
+
+.kd-grid {
+    display: grid;
+    grid-template-columns: 232px minmax(0,1fr);
+    gap: .85rem;
+    align-items: start;
+}
+
+@media (max-width:1100px) {
+    .kd-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.kd-rail {
+    display: grid;
+    gap: .6rem;
+}
+
+@media (max-width:1100px) {
+    .kd-rail {
+        grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+    }
+}
+
+.kd-main {
+    display: grid;
+    gap: .85rem;
+    min-width: 0;
+}
+
+.kd-stat {
+    border-radius: 11px;
+    padding: .72rem .85rem;
+    color: theme('colors.white');
+    position: relative;
+    overflow: hidden;
+}
+
+/* Caption and status flag share one row across the top of the card. */
+.kd-stat-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .3rem .4rem;
+}
+
+    /* title on its own row, status pill goes below it */
+    .kd-stat-head .kd-stat-label {
+        flex: 1 1 100%;
+        min-width: 0;
+        overflow-wrap: break-word;
+        word-break: normal;
+    }
+
+/* The written verdict. The colour of a card is never its only signal -
+   this survives a greyscale printout, a washed-out projector and
+   colour-blind readers. */
+.kd-stat-flag {
+    flex: 0 0 auto;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: rgba(255,255,255,.22);
+    color: inherit;
+}
+
+.kd-stat-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    opacity: .92;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.kd-stat-value {
+    font-size: 30px !important;
+    font-weight: 700 !important;
+    line-height: 1.1;
+    margin-top: .2rem;
+}
+
+.kd-stat-value-sm {
+    font-size: 21px !important;
+}
+
+.kd-stat-unit {
+    font-size: 14px;
+    opacity: .72;
+    margin-left: 1px;
+}
+
+.kd-stat-empty {
+    opacity: .5;
+}
+
+.kd-stat-foot {
+    font-size: 9.5px;
+    opacity: .85;
+    margin-top: .25rem;
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    line-height: 1.4;
+}
+    /* A card can carry two of these stacked (the live figure, then the
+           weight/LIVE line) - the first needs its own clearance above it
+           too, not just below, so the two never read as one run-on line. */
+    .kd-stat-foot + .kd-stat-foot {
+        margin-top: .35rem;
+    }
+
+.kd-live {
+    background: rgba(255,255,255,.26);
+    padding: 1px 5px;
+    border-radius: 99px;
+    font-weight: 700;
+    letter-spacing: .05em;
+}
+
+.kd-stat-good {
+    background: linear-gradient(135deg,theme('colors.teal.700'),#0e9384);
+}
+
+.kd-stat-warn {
+    background: linear-gradient(135deg,theme('colors.amber.700'),theme('colors.amber.600'));
+}
+
+.kd-stat-bad {
+    background: linear-gradient(135deg,theme('colors.rose.800'),theme('colors.rose.700'));
+}
+
+.kd-stat-none {
+    background: linear-gradient(135deg,theme('colors.slate.600'),theme('colors.slate.500'));
+}
+
+/* Retired. These four were a rotation applied by list POSITION, so a card
+   was indigo or teal because of where it happened to sit, not because of
+   how it was doing. Cards now resolve their own colour through
+   CardStatusEvaluator (kd-stat-good / -warn / -bad / -none). The classes
+   stay as aliases of the neutral state so any markup still carrying one
+   renders as an honest reference card instead of a meaningless colour. */
+.kd-tint-a,
+.kd-tint-b,
+.kd-tint-c,
+.kd-tint-d {
+    background: linear-gradient(135deg,theme('colors.slate.600'),theme('colors.slate.500'));
+}
+
+.kd-panel {
+    background: theme('colors.white');
+    border: 1px solid theme('colors.slate.200');
+    border-radius: 11px;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.kd-panel-head {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .6rem .8rem;
+    border-bottom: 1px solid #eef2f7;
+    background: #fbfcfe;
+}
+
+    .kd-panel-head h2 {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+.kd-panel-note {
+    font-size: 10.5px;
+    color: theme('colors.slate.400');
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kd-panel-link {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: theme('colors.teal.700');
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+    .kd-panel-link:hover {
+        text-decoration: underline;
+    }
+
+.kd-panel-x {
+    border: 1px solid theme('colors.slate.300');
+    background: theme('colors.white');
+    border-radius: 5px;
+    padding: .1rem .4rem;
+    font-size: 10px;
+    cursor: pointer;
+    color: theme('colors.slate.600');
+}
+
+    .kd-panel-x:hover {
+        border-color: theme('colors.teal.700');
+        color: theme('colors.teal.700');
+    }
+
+.kd-chart-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(300px,1fr));
+    gap: .6rem;
+    padding: .7rem .8rem .8rem;
+}
+
+.kd-chart-cell {
+    min-width: 0;
+    height: 210px;
+    display: flex;
+    flex-direction: column;
+}
+
+.kd-chart-cap {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: theme('colors.slate.500');
+    margin-bottom: .2rem;
+}
+
+.kd-chart-cell canvas {
+    flex: 1;
+    min-height: 0;
+}
+
+.kd-table-wrap {
+    max-height: 300px;
+    overflow: auto;
+}
+
+.kd-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+    .kd-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: theme('colors.slate.100');
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: theme('colors.slate.600');
+        text-align: left;
+        padding: .42rem .6rem;
+        white-space: nowrap;
+        border-bottom: 1px solid theme('colors.slate.200');
+    }
+
+    .kd-table td {
+        font-size: 11.5px !important;
+        padding: .36rem .6rem;
+        color: theme('colors.slate.700');
+        border-bottom: 1px solid #f4f6fa;
+        white-space: nowrap;
+        max-width: 230px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .kd-table tbody tr:nth-child(even) {
+        background: #fbfcfe;
+    }
+
+    .kd-table tbody tr:hover {
+        background: theme('colors.teal.50');
+    }
+
+.kd-empty {
+    background: theme('colors.white');
+    border: 1px dashed theme('colors.slate.300');
+    border-radius: 11px;
+    padding: 2rem;
+    text-align: center;
+    font-size: 12.5px;
+    color: theme('colors.slate.500');
+}
+
+    .kd-empty a {
+        color: theme('colors.teal.700');
+        font-weight: 600;
+    }
+
+/* Collapsed tables: show the header plus one preview row, so a page
+           of several datasets stays scannable. Height is generous enough to
+           clear sticky headers on both the kd-* and default table styles. */
+.rpt-fx-collapsed {
+    max-height: 92px !important;
+    overflow: hidden !important;
+    cursor: pointer;
+    position: relative;
+}
+
+    .rpt-fx-collapsed::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 34px;
+        background: linear-gradient(to bottom, rgba(255,255,255,0), theme('colors.white') 88%);
+        pointer-events: none;
+    }
+/* The toolbar row itself is the collapse toggle. Its own controls
+           (slicers, search, Reset, CSV) keep working - only clicks on the
+           bar background toggle the table. */
+.rpt-fx-bar-toggle {
+    cursor: pointer;
+    user-select: none;
+}
+
+    .rpt-fx-bar-toggle:hover {
+        background: #eef5f4;
+    }
+
+.rpt-fx-bar-chev {
+    color: theme('colors.teal.700');
+    font-size: 10px;
+    flex: 0 0 auto;
+    transition: transform .15s ease;
+    display: inline-block;
+    transform: rotate(0deg);
+}
+
+.rpt-fx-bar-toggle[aria-expanded="true"] .rpt-fx-bar-chev {
+    transform: rotate(90deg);
+}

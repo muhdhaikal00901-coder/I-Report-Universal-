@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Explain panel"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0f766e"/></marker><linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#083a37"/></linearGradient><linearGradient id="cv2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#241e7a"/></linearGradient></defs><rect width="760" height="440" fill="#f1f5f9"/><rect x="18" y="18" width="724" height="404" rx="14" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<path d="M32 18 H728 a14 14 0 0 1 14 14 V46 H18 V32 a14 14 0 0 1 14 -14 z" fill="#111827"/>
+<text x="36" y="38" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#e2e8f0" font-weight="700" text-anchor="start">MIS KPI Dashboard</text>
+<text x="40" y="76" font-family="system-ui,Segoe UI,Arial" font-size="16" fill="#0f172a" font-weight="800" text-anchor="start">Where a number came from</text>
+<rect x="172" y="92" width="572" height="268" rx="9" fill="#ffffff" stroke="#dbe3ec" stroke-width="1.4"/>
+<text x="192" y="124" font-family="system-ui,Segoe UI,Arial" font-size="15" fill="#0f172a" font-weight="800" text-anchor="start">Average KPI achievement</text>
+<text x="192" y="146" font-family="system-ui,Segoe UI,Arial" font-size="11" fill="#94a3b8" font-weight="400" text-anchor="start">How this number was worked out</text>
+<text x="192" y="188" font-family="system-ui,Segoe UI,Arial" font-size="9.5" fill="#0f766e" font-weight="800" text-anchor="start" letter-spacing="1.5">DATASET</text>
+<text x="192" y="206" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#0f172a" font-weight="400" text-anchor="start">fact_mis_cmonthly  ·  100 rows after filtering</text>
+<text x="192" y="232" font-family="system-ui,Segoe UI,Arial" font-size="9.5" fill="#0f766e" font-weight="800" text-anchor="start" letter-spacing="1.5">CALCULATION</text>
+<text x="192" y="250" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#0f172a" font-weight="400" text-anchor="start">Average of achievement_pct</text>
+<text x="192" y="276" font-family="system-ui,Segoe UI,Arial" font-size="9.5" fill="#0f766e" font-weight="800" text-anchor="start" letter-spacing="1.5">FILTER</text>
+<text x="192" y="294" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#0f172a" font-weight="400" text-anchor="start">fiscal_year equals FY2627</text>
+<text x="192" y="320" font-family="system-ui,Segoe UI,Arial" font-size="9.5" fill="#0f766e" font-weight="800" text-anchor="start" letter-spacing="1.5">NOTE</text>
+<text x="192" y="338" font-family="system-ui,Segoe UI,Arial" font-size="11.5" fill="#e11d48" font-weight="400" text-anchor="start">achievement_pct is a calculated field, not imported</text>
+<text x="172" y="392" font-family="system-ui,Segoe UI,Arial" font-size="11" fill="#94a3b8" font-weight="400" text-anchor="start">If a number is challenged in a meeting, this settles it.</text></svg>

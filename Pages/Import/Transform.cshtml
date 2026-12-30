@@ -1,0 +1,18 @@
+@page
+@model MIS.KPI.Pages.Import.TransformModel
+@{
+    ViewData["Title"] = "Transform Data";
+}
+@*
+    Transform Data editor shell (staged workbook lives client-side).
+*@
+<div id="transformDataRoot"
+    data-index-url="@Url.Page("/Import/Index")"
+    class="flex h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+    <p class="p-6 text-sm text-slate-400">Loading…</p>
+</div>
+
+@section Scripts {
+    <script src="~/js/import/import-transform-storage.js"></script>
+    <script src="~/js/import/transform-data.js"></script>
+}

@@ -1,0 +1,80 @@
+@model PaginationViewModel
+@*
+    Paging bar for list pages. The query parameter is "pageNumber" because
+    "page" is reserved by Razor Pages for the page's own path.
+*@
+
+@if (Model.TotalItems > Model.PageSize)
+{
+    var start = ((Model.CurrentPage - 1) * Model.PageSize) + 1;
+    var end = Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalItems);
+
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-4">
+        <div class="text-sm text-slate-500">
+            Showing <span class="font-bold text-slate-700">@start–@end</span>
+            of <span class="font-bold text-slate-700">@Model.TotalItems</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            @* form *@
+            <form method="get" asp-page="@Model.Page" class="flex items-center gap-2">
+                @foreach (var route in Model.RouteValues)
+                {
+                    if (!string.Equals(route.Key, "pageSize", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <input type="hidden" name="@route.Key" value="@route.Value" />
+                    }
+                }
+                <input type="hidden" name="pageNumber" value="1" />
+                <label class="text-xs font-bold text-slate-500">Rows</label>
+                @* dropdown: pageSize field *@
+                <select name="pageSize" onchange="this.form.submit()" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-700">
+                    @foreach (var size in Model.PageSizeOptions)
+                    {
+                        <option value="@size" selected="@(size == Model.PageSize ? "selected" : null)">@size</option>
+                    }
+                </select>
+            </form>
+            <div class="flex items-center gap-1">
+                @if (Model.CurrentPage > 1)
+                {
+                    @* link *@
+                    <a asp-page="@Model.Page"
+                        asp-all-route-data="Model.RouteValues"
+                        asp-route-pageNumber="@(Model.CurrentPage - 1)"
+                        class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold hover:bg-slate-50">
+                        Previous
+                    </a>
+                }
+
+                @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+                {
+                    if (pageNumber == 1 || pageNumber == Model.TotalPages || Math.Abs(pageNumber - Model.CurrentPage) <= 2)
+                    {
+                        @* link *@
+                        <a asp-page="@Model.Page"
+                            asp-all-route-data="Model.RouteValues"
+                            asp-route-pageNumber="@pageNumber"
+                            class="rounded-lg px-3 py-2 text-sm font-bold @(pageNumber == Model.CurrentPage ? "bg-teal-700 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50")">
+                            @pageNumber
+                        </a>
+                    }
+                    else if ((pageNumber == 2 && Model.CurrentPage > 4) || (pageNumber == Model.TotalPages - 1 && Model.CurrentPage < Model.TotalPages - 3))
+                    {
+                        <span class="px-2 text-slate-400">…</span>
+                    }
+                }
+
+                @if (Model.CurrentPage < Model.TotalPages)
+                {
+                    @* link *@
+                    <a asp-page="@Model.Page"
+                        asp-all-route-data="Model.RouteValues"
+                        asp-route-pageNumber="@(Model.CurrentPage + 1)"
+                        class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold hover:bg-slate-50">
+                        Next
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+}

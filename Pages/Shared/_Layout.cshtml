@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+@*
+    ============================================================================
+    Shared layout for every Razor Page under Pages/.
+
+      Styles  : wwwroot/css/site.css  (BUILT by Tailwind from wwwroot/css/tailwind/
+                tailwind.css - run `npm run css:build` in .config/, never edit by hand)
+      Scripts : wwwroot/js/site.js    (sidebar, mobile nav, Present/View, tables)
+                + feature modules loaded at the bottom of <body>
+
+    Styling rule: every look on this page is a Tailwind utility class in the
+    markup. There is no <style> block and no layout CSS class any more.
+    Classes that are NOT styling - they are hooks read or toggled by site.js -
+    are kept and listed here so nobody deletes them by mistake:
+        app-shell, app-main-area, topbar, page-wrap, sidebar-link
+        (site.js toggles: sidebar-collapsed, sidebar-is-collapsed,
+         mobile-nav-collapsed, topbar-hidden, sidebar-link-active,
+         sidebar-section-active, present-mode, is-embed)
+    The utilities react to those state classes with arbitrary variants,
+    e.g. [.present-mode_&]:hidden = "hide me while presenting".
+
+    Sections in this file:
+      1. <head>        - fonts, Chart.js, site.css (Tailwind build)
+      2. Sidebar       - brand, navigation (Main / Analytics & Data /
+                         Administration), user + Help + Logout at the bottom
+      3. Top bar       - Present, Edit, font picker, language
+                         (hides while scrolling down, returns on scroll up)
+      4. Page content  - breadcrumb, TempData alerts, RenderBody()
+      5. Scripts       - site.js, page @section Scripts, feature modules
+
+    Embed mode (?embed=1): the same page with no sidebar, top bar or
+    breadcrumb. Used by the pop-ups (Help, Templates, System health,
+    Database Relations) - the page keeps every one of its own scripts.
+    ============================================================================
+*@
+<html lang="en">
+<head>
+    @* ===== 1. HEAD ======================================================= *@
+    @* head: charset + mobile viewport *@
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    @* head: browser tab title *@
+    <title>@(ViewData["Title"] ?? "MIS KPI") - MIS</title>
+    <link rel="icon" type="image/svg+xml" href="~/images/logo.svg" />
+
+    @* head: Google Fonts (font picker fonts) - loaded without blocking the
+       page; it shows at once in the fallback font and swaps when ready *@
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+
+    @* head: Chart.js served from the app itself (CDN only as a fallback, so a
+       network that blocks the CDN does not leave every chart blank) *@
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');
+        }
+    </script>
+
+    @* head: Tailwind stylesheet (built file, not the Play CDN) *@
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+
+    @* head: extra styles a page adds with @section Styles *@
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+@{
+    // Computed here rather than inline in the attribute below: an @( ) with
+    // nested double quotes inside a tag attribute is what stopped Razor
+    // finding the closing ">" of <body>.
+    var userRole = Context.Session.GetString("UserRole");
+    var isAdmin = Roles.IsAdmin(userRole);
+    var canSaveFlag = isAdmin ? "1" : "0";
+    var loginSessionId = Context.Session.GetString("LoginSessionId");
+
+    // ?embed=1 - the page alone, for the pop-ups. See the header comment.
+    var embed = string.Equals(Context.Request.Query["embed"].ToString(), "1", StringComparison.Ordinal);
+
+    // Navigation facts come from Helpers/AccessPolicy.cs (LayoutNavigation),
+    // so this file stays markup.
+    var pagePath = ViewContext.RouteData.Values["page"]?.ToString();
+    var controller = MIS.KPI.Helpers.LayoutNavigation.SectionOf(pagePath);
+    var action = MIS.KPI.Helpers.LayoutNavigation.PageOf(pagePath);
+    var related = MIS.KPI.Helpers.LayoutNavigation.RelatedPopups(controller, userRole, Url);
+    var helpTabs = MIS.KPI.Helpers.LayoutNavigation.HelpTabsJson(Url);
+    var fullName = Context.Session.GetString("FullName") ?? "";
+    var initials = MIS.KPI.Helpers.LayoutNavigation.Initials(fullName);
+
+    // ---- Tailwind class sets reused many times on this page ----------------
+    // Kept as C# strings so 17 links share ONE definition. Tailwind still
+    // finds them, because it scans this .cshtml file as plain text.
+
+    // style: <body> - page background, embed background, and hiding the
+    // bar / highlight that the Google Translate script injects
+    var bodyClass = "min-h-screen bg-slate-100 text-slate-900 !top-0"
+        + " [&.is-embed]:bg-slate-50"
+        + " [&_.skiptranslate_iframe]:!hidden [&_iframe.skiptranslate]:!hidden [&_.goog-te-banner-frame]:!hidden"
+        + " [&_.goog-text-highlight]:!bg-transparent [&_.goog-text-highlight]:!shadow-none"
+        + (embed ? " is-embed" : "");
+
+    // style: sidebar group card (<details>)
+    var navGroupClass = "group rounded-2xl border border-white/10 bg-white/5";
+
+    // style: sidebar group header (<summary>) - lights up when it holds the current page
+    var navSummaryClass = "cursor-pointer list-none rounded-2xl px-4 py-3 font-bold hover:bg-white/10"
+        + " [.sidebar-section-active>&]:bg-teal-500/[.08] [.sidebar-section-active>&]:text-white";
+
+    // style: sidebar group chevron (rotates when the group is open)
+    var navChevronClass = "text-slate-500 transition group-open:rotate-180";
+
+    // style: sidebar group link list
+    var navListClass = "space-y-1 px-2 pb-2";
+
+    // style: sidebar link - hover nudge, active page = teal bar on the left + dot on the right
+    var navLinkClass = "sidebar-link relative block rounded-xl px-3 py-2 !font-semibold leading-[1.4] antialiased"
+        + " transition duration-150 hover:translate-x-0.5 hover:bg-white/10"
+        + " [&.sidebar-link-active]:bg-teal-500/[.18] [&.sidebar-link-active]:text-white"
+        + " [&.sidebar-link-active]:shadow-[inset_3px_0_0_theme(colors.teal.400)]"
+        + " [&.sidebar-link-active]:after:absolute [&.sidebar-link-active]:after:right-[.65rem] [&.sidebar-link-active]:after:top-1/2"
+        + " [&.sidebar-link-active]:after:h-[.4rem] [&.sidebar-link-active]:after:w-[.4rem] [&.sidebar-link-active]:after:-translate-y-1/2"
+        + " [&.sidebar-link-active]:after:rounded-full [&.sidebar-link-active]:after:bg-teal-300 [&.sidebar-link-active]:after:content-['']";
+
+    // style: sidebar link that is an editing tool - hidden while presenting
+    var navEditLinkClass = navLinkClass + " [.present-mode_&]:!hidden";
+
+    // style: top bar toolbar button / dropdown
+    var toolBtnClass = "inline-flex flex-none items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-700 shadow-sm hover:bg-slate-50 [&>svg]:flex-none";
+    var toolSelectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-700 shadow-sm hover:bg-slate-50";
+
+    // style: 3 bars inside a hamburger button
+    var burgerBarClass = "block h-0.5 w-5 rounded-sm bg-teal-300 transition-all duration-200";
+
+    // style: breadcrumb link
+    var crumbLinkClass = "font-semibold text-slate-500 hover:text-teal-700";
+}
+@* page: body (is-embed class when opened inside a pop-up) *@
+<body class="@bodyClass"
+      data-login-id="@loginSessionId"
+      data-can-save="@canSaveFlag">
+
+    @if (!embed)
+    {
+        @* button: mobile menu (hamburger) - pinned to the viewport, only below
+           1024px; the 3 bars turn into an X while the drawer is open *@
+        <button type="button" id="mobileNavFab" aria-controls="appSidebar" aria-expanded="false" aria-label="Open menu"
+                class="group/fab fixed left-[.85rem] top-[.85rem] z-50 hidden h-11 w-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-[.85rem] border-0 bg-slate-950 shadow-[0_8px_20px_rgba(2,6,23,.35)] max-lg:flex">
+            <span class="@burgerBarClass group-aria-expanded/fab:translate-y-1.5 group-aria-expanded/fab:rotate-45"></span>
+            <span class="@burgerBarClass group-aria-expanded/fab:opacity-0"></span>
+            <span class="@burgerBarClass group-aria-expanded/fab:-translate-y-1.5 group-aria-expanded/fab:-rotate-45"></span>
+        </button>
+    }
+
+    @* widget: Google Translate host (needed by the script, never shown - we use our own dropdown) *@
+    <div id="google_translate_element" class="!hidden"></div>
+
+    @* layout: app shell (sidebar + main area) *@
+    <div class="app-shell min-h-screen lg:flex">
+
+        @* ===== 2. SIDEBAR ===================================================
+           Fixed to the viewport with its own scrollbar.
+             desktop : 18rem wide, the burger collapses it to a 3.25rem rail
+             mobile  : slide-in drawer, off-screen while mobile-nav-collapsed
+           Only the group holding the current page opens on load, and opening
+           one closes the others (script straight after </aside>). *@
+        @if (!embed)
+        {
+        @* sidebar: container *@
+        <aside id="appSidebar"
+               class="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-slate-950 text-white shadow-[7px_0_30px_rgba(15,23,42,.08)] transition-[transform,width] duration-200 ease-in-out
+                      max-lg:[&.mobile-nav-collapsed]:-translate-x-full
+                      lg:max-w-none lg:[&.sidebar-collapsed]:w-[3.25rem]
+                      [&::-webkit-scrollbar]:w-[7px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400/35 [&::-webkit-scrollbar-track]:bg-transparent">
+
+            @* button: collapse / expand sidebar (desktop rail, closes the drawer on mobile) *@
+            <button type="button" id="sidebarBurger" aria-controls="appSidebar" aria-expanded="true" title="Collapse sidebar"
+                    class="group/burger sticky top-0 z-[2] flex w-full shrink-0 cursor-pointer flex-col items-end justify-center gap-1 border-0 bg-slate-950/90 px-[1.1rem] py-[.85rem] backdrop-blur-[4px] [.sidebar-collapsed_&]:px-[.9rem]">
+                <span class="@burgerBarClass group-hover/burger:bg-teal-200"></span>
+                <span class="@burgerBarClass group-hover/burger:bg-teal-200"></span>
+                <span class="@burgerBarClass group-hover/burger:bg-teal-200"></span>
+            </button>
+
+            @* sidebar: brand (logo, MIS, I-Report, fiscal year) - hidden on the rail *@
+            <div class="border-b border-white/10 px-6 py-6 lg:[.sidebar-collapsed_&]:hidden">
+                @* image: app logo *@
+                <img src="~/images/logo.svg" alt="" class="h-10 w-10" />
+                @* text: MIS label *@
+                <div class="mt-3 text-xs font-bold uppercase tracking-[0.25em] text-teal-300">MIS</div>
+                @* text: app name *@
+                <div class="mt-1 text-2xl font-black">I-Report</div>
+                @* text: fiscal year *@
+                <div class="mt-1 text-xs text-slate-400">FY26/27</div>
+            </div>
+
+            @* sidebar: navigation - hidden on the rail *@
+            <nav class="space-y-3 p-4 text-sm lg:[.sidebar-collapsed_&]:hidden">
+
+                @* sidebar group: Main *@
+                <details class="@navGroupClass" data-sb-section="main">
+                    @* sidebar group header: Main *@
+                    <summary class="@navSummaryClass">
+                        <span class="flex items-center justify-between">
+                            <span>Main</span>
+                            <span class="@navChevronClass">⌄</span>
+                        </span>
+                    </summary>
+                    @* sidebar group links: Main *@
+                    <div class="@navListClass">
+                        @* link: Dashboard *@
+                        <a asp-page="/Dashboard/Main" class="@navLinkClass">Dashboard</a>
+                        @* link: IT Performance *@
+                        <a asp-page="/Dashboard/ItPerformance" class="@navLinkClass">IT Performance</a>
+                        @* link: IT Project *@
+                        <a asp-page="/Dashboard/ItProject" class="@navLinkClass">IT Project</a>
+                        @* link: Cybersecurity *@
+                        <a asp-page="/Dashboard/Cybersecurity" class="@navLinkClass">Cybersecurity</a>
+                        @* link: Sustainable *@
+                        <a asp-page="/Dashboard/Sustainable" class="@navLinkClass">Sustainable</a>
+                        @* link: Safety *@
+                        <a asp-page="/Dashboard/Safety" class="@navLinkClass">Safety</a>
+                        @* link: Management Committee *@
+                        <a asp-page="/Dashboard/ManagementCommittee" class="@navLinkClass">Management Committee</a>
+                    </div>
+                </details>
+
+                @* sidebar group: Analytics & Data (each link shown only if the role may open it) *@
+                <details class="@navGroupClass" data-sb-section="analytics">
+                    @* sidebar group header: Analytics & Data *@
+                    <summary class="@navSummaryClass">
+                        <span class="flex items-center justify-between">
+                            <span>Analytics &amp; Data</span>
+                            <span class="@navChevronClass">⌄</span>
+                        </span>
+                    </summary>
+                    @* sidebar group links: Analytics & Data *@
+                    <div class="@navListClass">
+                        @if (MIS.KPI.Helpers.AccessPolicy.RoleCanAccess(userRole, "DataFlow"))
+                        {
+                            @* link: DataFlow Studio (editing tool - hidden while presenting) *@
+                            <a asp-page="/DataFlow/Index" class="@navEditLinkClass">DataFlow Studio</a>
+                        }
+                        @if (MIS.KPI.Helpers.AccessPolicy.RoleCanAccess(userRole, "DashboardWidget"))
+                        {
+                            @* link: Dashboard Widget Builder (editing tool - hidden while presenting) *@
+                            <a asp-page="/DashboardWidget/Builder" asp-route-pageKey="Dashboard" class="@navEditLinkClass">Dashboard Widget Builder</a>
+                        }
+                        @if (MIS.KPI.Helpers.AccessPolicy.RoleCanAccess(userRole, "KpiData"))
+                        {
+                            @* link: KPI Data (editing tool - hidden while presenting) *@
+                            <a asp-page="/KpiData/Index" class="@navEditLinkClass">KPI Data</a>
+                        }
+                        @if (MIS.KPI.Helpers.AccessPolicy.RoleCanAccess(userRole, "DataTable"))
+                        {
+                            @* link: Data Explorer *@
+                            <a asp-page="/DataTable/Index" class="@navLinkClass">Data Explorer</a>
+                        }
+                        @* link: Templates (every signed-in role) *@
+                        <a asp-page="/Templates/Index" class="@navLinkClass">Templates</a>
+                        @if (MIS.KPI.Helpers.AccessPolicy.RoleCanAccess(userRole, "Admin"))
+                        {
+                            @* link: System health - connections, sync and data flow in one place *@
+                            <a asp-page="/Admin/Health" class="@navLinkClass">System health</a>
+                        }
+                        @* link: Get started - the hands-on lessons *@
+                        <a asp-page="/Help/Guide" class="@navLinkClass">Get started</a>
+                        @* link: Handbook - the reference (admin halves hide by role) *@
+                        <a asp-page="/Help/Index" class="@navLinkClass">Handbook</a>
+                    </div>
+                </details>
+
+                @* sidebar group: Administration (Admin, and PIC for the data links).
+                   Roles.IsAdmin, not == "Admin": the check is case-insensitive
+                   like every other role check in the system. *@
+                @if (isAdmin || Roles.IsPic(userRole))
+                {
+                    <details class="@navGroupClass" data-sb-section="admin">
+                        @* sidebar group header: Administration *@
+                        <summary class="@navSummaryClass">
+                            <span class="flex items-center justify-between">
+                                <span>Administration</span>
+                                <span class="@navChevronClass">⌄</span>
+                            </span>
+                        </summary>
+                        @* sidebar group links: Administration *@
+                        <div class="@navListClass">
+                            @if (isAdmin)
+                            {
+                                @* link: Member Roles *@
+                                <a asp-page="/Member/Roles" class="@navLinkClass">Member Roles</a>
+                            }
+                            @* link: Import Data (editing tool - hidden while presenting) *@
+                            <a asp-page="/Import/Index" class="@navEditLinkClass">Import Data</a>
+                            @if (isAdmin)
+                            {
+                                @* link: Database Relations (editing tool - hidden while presenting) *@
+                                <a asp-page="/GlobalRelation/Index" class="@navEditLinkClass">Database Relations</a>
+                            }
+                            @* link: Activity Logs *@
+                            <a asp-page="/Log/Index" class="@navLinkClass">Activity Logs</a>
+                            @* link: Log Summary (the By User tab of Activity Logs) *@
+                            <a asp-page="/Log/Index" asp-route-view="users" class="@navLinkClass">Log Summary</a>
+                        </div>
+                    </details>
+                }
+            </nav>
+
+            @* sidebar: user block (avatar, name, role, Help, Logout).
+               Pushed to the bottom (mt-auto) and sticky, so it stays in view
+               however far the menu is scrolled. Hidden on the rail. *@
+            @if (Context.Session.GetString("UserName") is string username)
+            {
+                <div id="sidebarUser" class="sticky bottom-0 z-10 mt-auto border-t border-white/10 bg-slate-950 p-4 lg:[.sidebar-collapsed_&]:hidden">
+                    @* user: card *@
+                    <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                        @* user: avatar (initials) *@
+                        <div class="notranslate flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-black text-teal-300" translate="no" aria-hidden="true">@initials</div>
+                        @* user: name + role *@
+                        <div class="min-w-0 flex-1">
+                            <div class="notranslate truncate text-sm font-bold" translate="no" title="@fullName">@fullName</div>
+                            <div class="text-xs text-slate-400">@userRole</div>
+                        </div>
+                        @* button: Help (opens Get started / Handbook / Templates pop-up) *@
+                        <button type="button" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/10"
+                                data-page-modal-tabs="@helpTabs" data-page-modal-title="Help"
+                                title="Help - Get started, Handbook and Templates" aria-label="Help">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                        </button>
+                        @* button: Logout *@
+                        <a asp-page="/Login/Logout" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/10" title="Logout" aria-label="Logout">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                        </a>
+                    </div>
+                </div>
+            }
+        </aside>
+
+        @* script: sidebar - runs before first paint, so the sidebar never jumps:
+             - opens only the group that holds the current page
+             - accordion: opening one group closes the others
+             - puts the scroll position back where the user left it *@
+        <script>
+            (function () {
+                // sidebar script: find the sidebar
+                var sb = document.getElementById('appSidebar');
+                if (!sb) return;
+                var KEY = 'MIS-sidebar-scroll';
+                var here = (location.pathname.replace(/\/+$/, '') || '/').toLowerCase();
+                var sections = sb.querySelectorAll('details[data-sb-section]');
+                var activeFound = false;
+
+                // sidebar script: open only the group holding the current page
+                Array.prototype.forEach.call(sections, function (d) {
+                    var hit = Array.prototype.some.call(d.querySelectorAll('a[href]'), function (a) {
+                        return ((a.pathname || '').replace(/\/+$/, '') || '/').toLowerCase() === here;
+                    });
+                    d.open = hit;
+                    if (hit) { activeFound = true; d.classList.add('sidebar-section-active'); }
+                });
+
+                // sidebar script: no match (e.g. a pop-up page opened in full) -> open Main
+                if (!activeFound && sections.length) sections[0].open = true;
+
+                // sidebar script: accordion (open one, close the rest)
+                Array.prototype.forEach.call(sections, function (d) {
+                    d.addEventListener('toggle', function () {
+                        if (!d.open) return;
+                        Array.prototype.forEach.call(sections, function (o) { if (o !== d) o.open = false; });
+                    });
+                });
+
+                // sidebar script: restore scroll position
+                try {
+                    var y = parseInt(sessionStorage.getItem(KEY) || '0', 10);
+                    if (y > 0) sb.scrollTop = y;
+                } catch (e) { }
+
+                // sidebar script: save scroll position
+                var t = null;
+                function save() { try { sessionStorage.setItem(KEY, String(sb.scrollTop)); } catch (e) { } }
+                sb.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(save, 80); }, { passive: true });
+                sb.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href]')) save(); });
+                window.addEventListener('pagehide', save);
+            })();
+        </script>
+        }
+
+        @* layout: main area (top bar + page). Leaves room for the fixed
+           sidebar on desktop (18rem, or 3.25rem when collapsed to the rail);
+           full width on mobile and inside a pop-up. *@
+        <main class="app-main-area min-w-0 flex-1 bg-transparent transition-[margin-left] duration-200 ease-in-out
+                     max-lg:ml-0 max-lg:w-full lg:ml-72 lg:[.sidebar-is-collapsed>&]:ml-[3.25rem] [.is-embed_&]:!ml-0">
+
+            @* ===== 3. TOP BAR ================================================
+               Slides away while scrolling down and comes back on any scroll
+               up (site.js adds/removes topbar-hidden). While presenting it is
+               fixed to the top, starting right of the sidebar. *@
+            @if (!embed)
+            {
+            @* top bar: container (auto-hides on scroll) *@
+            <header class="topbar sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-6 py-4 shadow-[0_1px_0_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.04)] backdrop-blur
+                           transition-[transform,box-shadow,left] duration-200 ease-in-out will-change-transform motion-reduce:transition-none
+                           [&.topbar-hidden]:-translate-y-[105%] [&.topbar-hidden]:shadow-none
+                           max-lg:pl-[4.25rem]
+                           [.present-mode_&]:fixed [.present-mode_&]:inset-x-0 [.present-mode_&]:top-0
+                           lg:[.present-mode_&]:left-72 lg:[.present-mode_.sidebar-is-collapsed_&]:left-[3.25rem]
+                           print:hidden">
+                <div class="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
+                    @* top bar: title and subtitle *@
+                    <div>
+                        <div class="text-xs font-bold uppercase tracking-widest text-teal-700">MIS Information Systems</div>
+                        <div class="text-sm text-slate-500">Management KPI monitoring and data intelligence</div>
+                    </div>
+
+                    @* top bar: toolbar (Present, Edit, font, language) *@
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        @* button: Present (turns teal while presenting) *@
+                        <button type="button" id="presentationModeBtn" title="Enter presenting mode" aria-label="Present"
+                                class="@toolBtnClass [.present-mode_&]:border-teal-700 [.present-mode_&]:bg-teal-700 [.present-mode_&]:text-white"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/></svg></button>
+
+                        @* button: Edit layout (dark while edit mode is on) *@
+                        <button type="button" id="editLayoutBtn" title="Rearrange and resize cards, charts and tables on this page" aria-label="Edit"
+                                class="@toolBtnClass aria-pressed:border-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
+
+                        @* dropdown: font picker - options must match FONT_STACKS keys in wwwroot/js/site.js *@
+                        <select id="fontPickerSelect" class="@toolSelectClass" title="Change the dashboard's font">
+                            <option value="inter">Inter (default)</option>
+                            <option value="segoe">Segoe UI</option>
+                            <option value="ibmplex">IBM Plex Sans</option>
+                            <option value="roboto">Roboto</option>
+                            <option value="sourcesans">Source Sans 3</option>
+                            <option value="arial">Arial</option>
+                            <option value="tahoma">Tahoma</option>
+                            <option value="timesnewroman">Times New Roman</option>
+                        </select>
+
+                        @* dropdown: language (code is in section 3 of site.js) *@
+                        <select id="languageSelect" class="notranslate @toolSelectClass" translate="no" title="Translate this page" aria-label="Language">
+                            <option value="en-GB">English (Britain)</option>
+                            <option value="en-US">English (America)</option>
+                            <option value="ms">Bahasa Melayu</option>
+                            <option value="id">Bahasa Indonesia</option>
+                            <option value="zh-TW">中文 (繁體)</option>
+                            <option value="zh-CN">中文 (简体)</option>
+                            <option value="ja">日本語</option>
+                            <option value="ko">한국어</option>
+                            <option value="hi">हिन्दी (India)</option>
+                        </select>
+                    </div>
+                </div>
+            </header>
+            }
+
+            @* ===== 4. PAGE CONTENT =========================================== *@
+            @* page: content wrapper (wider and pushed below the fixed top bar while presenting) *@
+            <section class="page-wrap mx-auto w-full max-w-[1700px] px-6 pb-8 pt-4 [.present-mode_&]:max-w-[1900px] [.present-mode_&]:pt-20 print:max-w-none">
+
+                @if (!embed)
+                {
+                @* breadcrumb row: breadcrumb + pop-up buttons *@
+                <div class="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                @* breadcrumb: trail *@
+                <nav aria-label="Breadcrumb" class="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-sm">
+                    @* breadcrumb: Home link *@
+                    <a asp-page="/Dashboard/Main" class="@crumbLinkClass">Home</a>
+                    @* breadcrumb: separator *@
+                    <span class="text-slate-300">/</span>
+                    @{
+                        // controller / action are worked out at the top of <body>.
+                        var breadcrumbItems = new List<(string Label, string? Page)>();
+
+                        switch (controller.ToLowerInvariant())
+                        {
+                            case "dashboard":
+                                breadcrumbItems.Add(("Dashboards", "/Dashboard/Main"));
+                                breadcrumbItems.Add((ViewData["Title"]?.ToString() ?? action, null));
+                                break;
+                            case "dashboardwidget":
+                                breadcrumbItems.Add(("Analytics & Data", "/DashboardWidget/Builder"));
+                                breadcrumbItems.Add(("Self-Service Designer", null));
+                                break;
+                            case "kpidata":
+                                breadcrumbItems.Add(("Analytics & Data", null));
+                                breadcrumbItems.Add(("KPI Data", null));
+                                break;
+                            case "datatable":
+                                breadcrumbItems.Add(("Analytics & Data", null));
+                                breadcrumbItems.Add(("Data Explorer", null));
+                                break;
+                            case "customdata":
+                                breadcrumbItems.Add(("Analytics & Data", null));
+                                breadcrumbItems.Add(("Custom Data", null));
+                                break;
+                            case "datalineage":
+                                breadcrumbItems.Add(("Analytics & Data", null));
+                                breadcrumbItems.Add(("Data Lineage", null));
+                                break;
+                            case "dataflow":
+                                breadcrumbItems.Add(("Analytics & Data", null));
+                                breadcrumbItems.Add(("DataFlow Studio", null));
+                                break;
+                            case "import":
+                                breadcrumbItems.Add(("Administration", null));
+                                breadcrumbItems.Add(("Import Data", null));
+                                break;
+                            case "globalrelation":
+                                breadcrumbItems.Add(("Administration", null));
+                                breadcrumbItems.Add(("Database Relations", null));
+                                break;
+                            case "log":
+                                breadcrumbItems.Add(("Administration", null));
+                                breadcrumbItems.Add((ViewData["Title"]?.ToString() ?? "Activity Logs", null));
+                                break;
+                            case "account":
+                                breadcrumbItems.Add((ViewData["Title"]?.ToString() ?? action, null));
+                                break;
+                            default:
+                                breadcrumbItems.Add((ViewData["Title"]?.ToString() ?? action, null));
+                                break;
+                        }
+                    }
+                    @foreach (var item in breadcrumbItems)
+                    {
+                        if (item.Page is not null && item.Label != breadcrumbItems.Last().Label)
+                        {
+                            @* breadcrumb: section link *@
+                            <a asp-page="@item.Page" class="@crumbLinkClass">@item.Label</a>
+                        }
+                        else
+                        {
+                            @* breadcrumb: current page *@
+                            <span class="font-bold text-slate-900">@item.Label</span>
+                        }
+                        @if (item.Label != breadcrumbItems.Last().Label)
+                        {
+                            @* breadcrumb: separator *@
+                            <span class="text-slate-300">/</span>
+                        }
+                    }
+                </nav>
+
+                @* pop-up buttons: pages that open as a pop-up from this page
+                   (they used to have their own sidebar entry) *@
+                @if (related.Count > 0)
+                {
+                    <div class="flex flex-wrap items-center gap-[.4rem]">
+                        @* text: "Open" label *@
+                        <span class="text-[.68rem] font-extrabold uppercase tracking-[.12em] text-slate-400">Open</span>
+                        @foreach (var r in related)
+                        {
+                            @* button: open related page in a pop-up *@
+                            <button type="button" data-page-modal="@r.Url" data-page-modal-title="@r.Label"
+                                    class="inline-flex cursor-pointer items-center gap-[.35rem] rounded-full border border-slate-300 bg-white px-[.7rem] py-[.35rem] text-[.78rem] font-bold text-teal-700 hover:border-teal-300 hover:bg-teal-50">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+                                @r.Label
+                            </button>
+                        }
+                    </div>
+                }
+                </div>
+                }
+
+                @* alert: success message (TempData, shown once) *@
+                @if (TempData["Success"] is string success)
+                {
+                    <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">@success</div>
+                }
+                @* alert: error message (TempData, shown once) *@
+                @if (TempData["Error"] is string error)
+                {
+                    <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">@error</div>
+                }
+
+                @* page: the current page *@
+                @RenderBody()
+            </section>
+        </main>
+    </div>
+
+    @* ===== 5. SCRIPTS ======================================================
+       Order matters: site.js first, then the page's own @section Scripts,
+       then the shared feature modules that enhance whatever the page drew. *@
+    @* script: site.js (layout, header, pop-ups, visual details) *@
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @* script: the page's own scripts (@section Scripts) *@
+    @await RenderSectionAsync("Scripts", required: false)
+
+    @* The layout editor is not loaded inside a pop-up: its Edit button lives
+       in the top bar, which a pop-up does not have. *@
+    @if (!embed)
+    {
+        @* script: dashboard widgets (drag / resize) *@
+        <script src="~/js/layout-editor/dashboard-widgets.js" asp-append-version="true"></script>
+    }
+    @* script: table search/filter/CSV *@
+    <script src="~/js/analytics/report-analytics.js" asp-append-version="true"></script>
+    @* script: click-to-filter *@
+    <script src="~/js/analytics/cross-filter.js" asp-append-version="true"></script>
+    @if (!embed)
+    {
+        @* script: report editor (Edit mode, undo/redo) *@
+        <script src="~/js/layout-editor/report-editor.js" asp-append-version="true"></script>
+        @* script: move/resize for every page - loads AFTER report-editor.js
+           (reuses its toast, watches the layout-edit-mode class on <body>) *@
+        <script src="~/js/layout-editor/element-controls.js" asp-append-version="true"></script>
+    }
+</body>
+</html>
